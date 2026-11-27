@@ -218,7 +218,7 @@ def scan(mode="incremental"):
                 items = result
             status.update(scanned=True)
         if changed:
-            keep = {f"{row['version']}{suffix}.jpg" for row in result.values() for suffix in ("", "-preview", "-full")}
+            keep = {f"{row['version']}{suffix}.jpg" for row in result.values() for suffix in ("-thumb-v2", "-preview", "-full")}
             # Same fixed lock ordering everywhere avoids cleanup/generation races.
             with ExitStack() as stack:
                 for stripe in thumb_locks:
@@ -423,12 +423,20 @@ def image_file(identity, kind):
                 return send_file(target, mimetype='image/jpeg', conditional=True)
         # Browser-friendly JPEG thumbnails also support TIFF/BMP originals.
         size = 480 if kind == "thumb" else 1920
-        target = THUMBS / f"{row['version']}{'-preview' if kind == 'preview' else ''}.jpg"
+        target = THUMBS / f"{row['version']}{'-preview' if kind == 'preview' else '-thumb-v2'}.jpg"
         with thumb_locks[int(row['version'][:8], 16) % len(thumb_locks)]:
             if not target.exists():
                 with thumb_slots, Image.open(path) as photo:
                     # Shrink before transpose so JPEG draft decoding can avoid full-size pixels.
-                    photo.thumbnail((size, size))
+                    bounds = (size, size)
+                    if kind == 'thumb':
+                        rotated = photo.getexif().get(274) in (5, 6, 7, 8)
+                        width, height = photo.size[::-1] if rotated else photo.size
+                        scale = min(1, 480 / width, 8192 / height, (2_000_000 / (width * height)) ** .5)
+                        bounds = (max(1, int(width * scale)), max(1, int(height * scale)))
+                        if rotated:
+                            bounds = bounds[::-1]
+                    photo.thumbnail(bounds, Image.Resampling.LANCZOS)
                     photo = ImageOps.exif_transpose(photo)
                     if 'A' in photo.getbands() or 'transparency' in photo.info:
                         rgba = photo.convert("RGBA")

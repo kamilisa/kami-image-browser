@@ -18,7 +18,7 @@ main > .toolbar:first-child{margin-top:0;border-top:0;padding-top:0}
 
 .brand{min-width:0;overflow-wrap:anywhere}.brand span{display:block;margin-left:0;letter-spacing:1px;overflow-wrap:anywhere;max-width:55vw}.panel h1,.panel .eyebrow{overflow-wrap:anywhere}header{height:auto;min-height:88px;gap:16px;padding-top:12px;padding-bottom:12px}header>.actions{flex-shrink:0}@media(max-width:700px){.brand{font-size:18px}.brand span{display:block;font-size:10px}header>.actions{gap:5px}header button{padding:10px}}
 
-#preview-folder{margin-right:auto;min-width:0;white-space:normal;overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:3px}.viewer-foot #details{flex-shrink:0}.viewer-foot>.actions{flex-shrink:0}@media(max-width:700px){.viewer-foot{flex-wrap:wrap;gap:10px}}
+#preview-folder{margin-right:0;min-width:0;white-space:normal;overflow-wrap:anywhere;text-decoration:underline;text-underline-offset:3px}.viewer-foot #details{flex-shrink:0}.viewer-foot>.actions{flex-shrink:0}@media(max-width:700px){.viewer-foot{flex-wrap:wrap;gap:10px}}
 
 .brand{display:flex;align-items:baseline;gap:15px;white-space:nowrap;overflow:hidden;min-width:0}.brand span{display:block;flex:0 1 auto;min-width:0;margin-left:0;max-width:none;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;overflow-wrap:normal}@media(max-width:700px){.brand{gap:8px}.brand span{display:block}}
 

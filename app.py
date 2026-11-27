@@ -568,6 +568,9 @@ def trash_action(key,action):
             return jsonify(error='操作失败，请检查回收站及图片目录权限'),409
 
 
+from backup import install_backup
+install_backup(app, globals())
+
 from duplicates import install_duplicates
 install_duplicates(app, globals())
 

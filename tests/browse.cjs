@@ -1,0 +1,9 @@
+const {chromium}=require('F:/Docker/Setup/browser-check/node_modules/playwright');
+const assert=require('node:assert/strict');
+(async()=>{const browser=await chromium.launch({channel:'chrome',headless:true});try{
+const page=await browser.newPage();await page.goto('http://127.0.0.1:16544');await page.locator('[name=username]').fill('admin');await page.locator('[name=password]').fill('admin');await page.getByRole('button',{name:'登录',exact:true}).click();await page.locator('#warning-confirm').click();await page.locator('#settings-close').click();await page.locator('#scan').click();await page.waitForFunction(()=>document.querySelectorAll('.card').length===50);
+await page.locator('#random-mode').click();await page.waitForResponse(r=>r.url().includes('/api/images/random'));await page.waitForFunction(()=>document.querySelectorAll('.card').length===50);assert(await page.locator('#sort').isHidden());
+const ids=()=>page.locator('.card img').evaluateAll(imgs=>imgs.map(i=>i.getAttribute('src')));const first=await ids();await page.locator('#more').click();await page.waitForFunction(()=>document.querySelectorAll('.card').length===100);const all=await ids();assert.equal(new Set(all).size,100);assert.deepEqual(all.slice(0,50),first);
+await page.locator('#normal-mode').click();await page.waitForFunction(()=>document.querySelectorAll('.card').length===50);assert(await page.locator('#sort').isVisible());const response=page.waitForResponse(r=>r.url().includes('sort=name'));await page.locator('#sort').selectOption('name');await response;await page.waitForFunction(()=>document.querySelector('.caption b').textContent==='0000.jpg');
+await page.setViewportSize({width:390,height:844});assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));console.log('PASS random 50+50 unique, append, normal reset, name sorting, mobile width');
+}finally{await browser.close();}})().catch(e=>{console.error(e);process.exit(1)});

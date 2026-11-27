@@ -1,0 +1,6 @@
+data
+demo-images
+tests
+__pycache__
+.env
+*.tar

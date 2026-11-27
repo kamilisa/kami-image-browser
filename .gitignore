@@ -1,0 +1,24 @@
+# Local secrets and runtime data
+.env
+.env.*
+!.env.example
+data/
+imports/
+thumbnails/
+*.sqlite3
+*.sqlite3-*
+*.db
+*.pem
+*.key
+# Photos, generated artifacts and local test outputs
+demo-images/
+*.tar
+*.tar.gz
+tests/*.png
+tests/*.jpg
+tests/benchmark-results.json
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+node_modules/

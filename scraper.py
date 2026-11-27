@@ -11,6 +11,7 @@ import ssl
 import threading
 import time
 import uuid
+import base64
 from pathlib import Path
 from urllib.parse import urlsplit, urljoin, unquote
 from flask import request, jsonify, g, abort, send_file

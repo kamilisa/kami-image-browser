@@ -61,6 +61,14 @@ class ExtensionTest(unittest.TestCase):
         self.assertFalse(c.get('/api/scrape/pending').json['items'])
         self.assertFalse(list((restarted.DATA_DIR/'imports').glob('*.json')))
 
+    def test_source_is_recovered_from_x_page_url(self):
+        r = upload(self.c, self.h, page_url='https://x.com/NS_LinAn/status/2118352554719629633')
+        self.assertEqual(r.status_code, 200, r.json)
+        token = r.json['token']
+        result = self.c.post('/api/scrape/save', json={'token': token, 'folder': ''}, headers=self.h)
+        self.assertEqual(result.status_code, 200, result.json)
+        self.assertEqual(result.json['item']['source'], 'https://x.com/NS_LinAn')
+
     def test_owner_and_package(self):
         upload(self.c,self.h)
         self.c.post('/api/users',json={'username':'reader','password':'readerpass'},headers=self.h)

@@ -8,12 +8,23 @@ import threading
 import time
 import uuid
 from pathlib import Path
+from urllib.parse import urlsplit
 from flask import request, jsonify, g, abort, send_file
 from duplicates import similarity
 from PIL import Image
 
 MAX_BYTES = 32 * 1024 * 1024
 FORMATS = {'JPEG': '.jpg', 'PNG': '.png', 'WEBP': '.webp', 'GIF': '.gif', 'BMP': '.bmp', 'TIFF': '.tif'}
+
+def creator_source(page_url):
+    try:
+        parsed = urlsplit(page_url)
+        if parsed.scheme != 'https' or parsed.hostname not in ('x.com', 'www.x.com', 'twitter.com', 'www.twitter.com'):
+            return None
+        match = re.match(r'^/([A-Za-z0-9_]{1,15})/status/[0-9]+(?:/|$)', parsed.path)
+        return f'https://x.com/{match.group(1)}' if match and match.group(1) != 'i' else None
+    except ValueError:
+        return None
 
 def install_scraper(app, state):
     staging = state['DATA_DIR'] / 'imports'
@@ -83,6 +94,8 @@ def install_scraper(app, state):
             page_url = request.form.get('page_url', '')
             if len(page_url) > 4096 or not page_url.startswith(('https://', 'http://')):
                 page_url = None
+            if not source and page_url:
+                source = creator_source(page_url)
             with target.open('wb') as output:
                 size = 0
                 while chunk := upload.stream.read(65536):

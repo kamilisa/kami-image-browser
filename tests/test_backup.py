@@ -78,7 +78,7 @@ class BackupTest(unittest.TestCase):
         self.assertEqual(exported['images'][0]['source'], 'https://x.com/artist')
         self.state['items'][identity].pop('source')
         self.state['items'][identity].pop('page_url')
-        result = self.put(exported)
+        result = self.client.post('/api/backup/tags', json=exported)
         self.assertEqual(result.status_code, 200, result.json)
         self.assertEqual(result.json['updated'], 1)
         self.assertEqual(self.state['items'][identity]['source'], 'https://x.com/artist')

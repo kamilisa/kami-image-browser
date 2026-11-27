@@ -1,5 +1,5 @@
 (()=>{
-const button=document.createElement('button');button.id='move-photo';button.textContent='移动到…';button.hidden=true;document.getElementById('delete-photo').before(button);
+const button=document.createElement('button');button.id='move-photo';button.textContent='移动到…';button.hidden=true;document.getElementById('original').after(button);
 const originalPreview=preview;preview=row=>{originalPreview(row);button.hidden=!account?.admin;};
 const dialog=document.createElement('dialog');dialog.className='settings';dialog.id='move-dialog';
 dialog.innerHTML='<h2>移动图片</h2><p id="move-current"></p><label>目标目录<select id="move-folder"></select></label><p id="move-target"></p><p>标签、来源和入库时间将保留。目标有同名文件时不会覆盖。</p><div class="actions"><button id="move-cancel" class="secondary">取消</button><button id="move-confirm">确认移动</button></div><p id="move-message" role="status"></p>';

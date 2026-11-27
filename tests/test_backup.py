@@ -68,3 +68,17 @@ class BackupTest(unittest.TestCase):
         self.admin = False
         self.assertEqual(self.client.get('/api/backup/tags').status_code, 403)
         self.assertEqual(self.put([]).status_code, 403)
+
+    def test_source_export_and_import_updates_index(self):
+        path = 'artist/a.jpg'
+        identity = hashlib.sha256(path.encode()).hexdigest()
+        self.state['items'][identity] = {'id': identity, 'path': path, 'source': 'https://x.com/artist', 'page_url': 'https://x.com/artist/status/1'}
+        exported = self.client.get('/api/backup/tags').json
+        self.assertEqual(exported['version'], 2)
+        self.assertEqual(exported['images'][0]['source'], 'https://x.com/artist')
+        self.state['items'][identity].pop('source')
+        self.state['items'][identity].pop('page_url')
+        result = self.put(exported)
+        self.assertEqual(result.status_code, 200, result.json)
+        self.assertEqual(result.json['updated'], 1)
+        self.assertEqual(self.state['items'][identity]['source'], 'https://x.com/artist')

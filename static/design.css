@@ -68,6 +68,8 @@
 :root #viewer:not(.immersive) #tag-input{padding:6px 10px;font-size:13px}
 :root #viewer:not(.immersive) #photo-tags .tag-pill button{min-height:0;padding:0 2px}
 :root #preview-folder{color:var(--accent)}
+:root #preview-source{color:var(--accent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px}
+:root #preview-source{color:var(--accent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px}
 :root .danger,:root #viewer:not(.immersive) .danger{color:#b63a4b;background:#fff0f2;border:1px solid #f0cbd1}
 :root[data-theme=dark] .danger,:root[data-theme=dark] #viewer:not(.immersive) .danger{background:#422b35;color:#ffadb8;border-color:#65404e}
 :root .danger:hover{filter:brightness(.95)}

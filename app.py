@@ -152,6 +152,8 @@ def scan(mode="incremental"):
                         if orientation in (5, 6, 7, 8):
                             width, height = height, width
                         row = dict(id=identity, name=name, path=relative, width=width, height=height, size=stat.st_size, version=version, scanned_at=old.get('scanned_at', 0) if old else time.time())
+                        if old and old.get('source'):
+                            row['source'] = old['source']
                     return row, 'updated' if old else 'added'
             except (OSError, ValueError, UnidentifiedImageError, Image.DecompressionBombError, SyntaxError):
                 return None, 'skipped'

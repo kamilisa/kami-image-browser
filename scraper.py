@@ -20,6 +20,21 @@ from PIL import Image
 MAX_BYTES = 32 * 1024 * 1024
 FORMATS = {'JPEG': '.jpg', 'PNG': '.png', 'WEBP': '.webp', 'GIF': '.gif', 'BMP': '.bmp', 'TIFF': '.tif'}
 
+def source_homepage(url):
+    parts = urlsplit(url)
+    host = (parts.hostname or '').lower()
+    path = [unquote(p) for p in parts.path.split('/') if p]
+    if host in ('twitter.com', 'www.twitter.com', 'x.com', 'www.x.com') and path:
+        user = path[0].lstrip('@')
+        if user not in ('home', 'i', 'explore', 'search', 'hashtag'):
+            return f'https://x.com/{user}'
+    if host in ('pixiv.net', 'www.pixiv.net'):
+        if len(path) >= 2 and path[0] == 'users' and path[1].isdigit():
+            return f'https://www.pixiv.net/users/{path[1]}'
+        if len(path) >= 2 and path[0] == 'artworks' and path[1].isdigit():
+            return f'https://www.pixiv.net/artworks/{path[1]}'
+    return None
+
 
 def download(url, target):
     deadline = time.monotonic() + 60
@@ -111,6 +126,7 @@ def install_scraper(app, state):
                 cleanup()
                 if len(pending) >= 100 or sum(r['owner'] == g.user['username'] for r in pending.values()) >= 20:
                     raise ValueError('待保存图片已达上限，请先保存或取消')
+            source = source_homepage(url.strip())
             final_url = download(url.strip(), target)
             with Image.open(target) as pic:
                 extension = FORMATS.get(pic.format)
@@ -129,7 +145,7 @@ def install_scraper(app, state):
             name += extension
             fp = dedup.compute(target)
             with guard:
-                pending[token] = dict(file=target, owner=g.user['username'], expires=time.time()+1800, name=name, width=width, height=height, fingerprint=fp)
+                pending[token] = dict(file=target, owner=g.user['username'], expires=time.time()+1800, name=name, width=width, height=height, fingerprint=fp, source=source)
             return jsonify(token=token, name=name, width=width, height=height)
         except Exception as error:
             target.unlink(missing_ok=True)
@@ -258,6 +274,8 @@ def install_scraper(app, state):
                     identity = hashlib.sha256(relative.encode()).hexdigest()
                     version = hashlib.sha256(f'{relative}:{stat.st_size}:{stat.st_mtime_ns}'.encode()).hexdigest()[:24]
                     item = dict(id=identity, name=target.name, path=relative, width=row['width'], height=row['height'], size=stat.st_size, version=version, scanned_at=time.time())
+                    if row.get('source'):
+                        item['source'] = row['source']
                     updated[identity] = item
                     created.append((token, target))
                     results.append(dict(token=token, item=item))

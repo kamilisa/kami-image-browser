@@ -33,6 +33,7 @@ def install_accounts(app, data_dir):
                 token TEXT PRIMARY KEY, user_id INTEGER NOT NULL,
                 csrf TEXT NOT NULL, expires REAL NOT NULL);
             CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS extension_tokens (user_id INTEGER PRIMARY KEY, digest TEXT UNIQUE NOT NULL);
             CREATE TABLE IF NOT EXISTS attempts (address TEXT PRIMARY KEY, count INTEGER, started REAL);
         ''')
         if not con.execute('SELECT 1 FROM users LIMIT 1').fetchone():
@@ -85,6 +86,23 @@ def install_accounts(app, data_dir):
     def digest(token):
         return hashlib.sha256(token.encode()).hexdigest()
 
+    @app.post('/api/extension/token')
+    def extension_token():
+        token = secrets.token_urlsafe(32)
+        with db() as con:
+            con.execute('INSERT OR REPLACE INTO extension_tokens VALUES (?,?)', (g.user['id'], digest(token)))
+        return jsonify(token=token)
+
+    @app.post('/api/extension/revoke')
+    def revoke_extension():
+        with db() as con:
+            con.execute('DELETE FROM extension_tokens WHERE user_id=?', (g.user['id'],))
+        return jsonify(ok=True)
+
+    @app.get('/api/extension/ping')
+    def extension_ping():
+        return jsonify(username=g.user['username'])
+
     def admin_only():
         if not g.user['admin']:
             abort(403)
@@ -98,6 +116,17 @@ def install_accounts(app, data_dir):
     @app.before_request
     def authenticate():
         g.user = None
+        # Extension tokens are scoped exclusively to upload and connection checks.
+        if request.path in ('/api/extension/upload', '/api/extension/ping'):
+            value = request.headers.get('Authorization', '')
+            if not value.startswith('Bearer ') or len(value) > 256:
+                return jsonify(error='请配置有效的扩展配对令牌'), 401
+            with db() as con:
+                row = con.execute('SELECT users.* FROM users JOIN extension_tokens e ON e.user_id=users.id WHERE e.digest=?', (digest(value[7:]),)).fetchone()
+            if not row:
+                return jsonify(error='配对令牌无效或已撤销'), 401
+            g.user = dict(row)
+            return
         token = request.cookies.get('gallery_session', '')
         with db() as con:
             row = con.execute('''SELECT users.*, sessions.csrf, sessions.token FROM sessions

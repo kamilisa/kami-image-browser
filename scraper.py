@@ -1,19 +1,13 @@
 import hashlib
 import logging
 import sqlite3
-import http.client
-import ipaddress
 import json
 import re
 import shutil
-import socket
-import ssl
 import threading
 import time
 import uuid
-import base64
 from pathlib import Path
-from urllib.parse import urlsplit, urljoin, unquote
 from flask import request, jsonify, g, abort, send_file
 from duplicates import similarity
 from PIL import Image
@@ -21,81 +15,28 @@ from PIL import Image
 MAX_BYTES = 32 * 1024 * 1024
 FORMATS = {'JPEG': '.jpg', 'PNG': '.png', 'WEBP': '.webp', 'GIF': '.gif', 'BMP': '.bmp', 'TIFF': '.tif'}
 
-def source_homepage(url):
-    parts = urlsplit(url)
-    host = (parts.hostname or '').lower()
-    path = [unquote(p) for p in parts.path.split('/') if p]
-    if host in ('twitter.com', 'www.twitter.com', 'x.com', 'www.x.com') and path:
-        user = path[0].lstrip('@')
-        if user not in ('home', 'i', 'explore', 'search', 'hashtag'):
-            return f'https://x.com/{user}'
-    if host in ('pixiv.net', 'www.pixiv.net'):
-        if len(path) >= 2 and path[0] == 'users' and path[1].isdigit():
-            return f'https://www.pixiv.net/users/{path[1]}'
-        if len(path) >= 2 and path[0] == 'artworks' and path[1].isdigit():
-            return f'https://www.pixiv.net/artworks/{path[1]}'
-    return None
-
-
-def download(url, target):
-    deadline = time.monotonic() + 60
-    for _ in range(6):
-        parts = urlsplit(url)
-        if parts.scheme not in ('http', 'https') or not parts.hostname or parts.username or parts.password:
-            raise ValueError('仅支持 HTTP / HTTPS 图片直链')
-        port = parts.port or (443 if parts.scheme == 'https' else 80)
-        addresses = socket.getaddrinfo(parts.hostname, port, type=socket.SOCK_STREAM)
-        if not addresses or any(not ipaddress.ip_address(a[4][0]).is_global for a in addresses):
-            raise ValueError('请使用公网图片地址，不支持本机或内网地址')
-        remaining = deadline - time.monotonic()
-        if remaining <= 0:
-            raise ValueError('下载超时')
-        conn = http.client.HTTPConnection(parts.hostname, port, timeout=min(15, remaining))
-        try:
-            # Connect to the validated IP, retaining the hostname for TLS and Host.
-            sock = socket.create_connection((addresses[0][4][0], port), timeout=min(15, remaining))
-            conn.sock = sock
-            if parts.scheme == 'https':
-                conn.sock = ssl.create_default_context().wrap_socket(sock, server_hostname=parts.hostname)
-            path = parts.path or '/'
-            if parts.query:
-                path += '?' + parts.query
-            conn.request('GET', path, headers={'User-Agent': 'GalleryImageImporter/1.0', 'Accept': 'image/*', 'Accept-Encoding': 'identity'})
-            response = conn.getresponse()
-            if response.status in (301, 302, 303, 307, 308):
-                location = response.getheader('Location')
-                if not location:
-                    raise ValueError('图片地址跳转无效')
-                url = urljoin(url, location)
-                continue
-            if response.status != 200:
-                raise ValueError(f'图片服务器返回 HTTP {response.status}')
-            if int(response.getheader('Content-Length', '0')) > MAX_BYTES:
-                raise ValueError('单张图片不能超过 32 MB')
-            size = 0
-            with target.open('wb') as output:
-                while True:
-                    if time.monotonic() > deadline:
-                        raise ValueError('下载超时')
-                    chunk = response.read(65536)
-                    if not chunk:
-                        break
-                    size += len(chunk)
-                    if size > MAX_BYTES:
-                        raise ValueError('单张图片不能超过 32 MB')
-                    output.write(chunk)
-            return url
-        finally:
-            conn.close()
-    raise ValueError('图片地址跳转过多')
-
-
 def install_scraper(app, state):
     staging = state['DATA_DIR'] / 'imports'
     staging.mkdir(exist_ok=True)
-    for old in staging.glob('*.part'):
-        old.unlink(missing_ok=True)
     pending = {}
+    for manifest in staging.glob('*.json'):
+        try:
+            row = json.loads(manifest.read_text(encoding='utf-8'))
+            row['fingerprint']['sample'] = bytes.fromhex(row['fingerprint']['sample'])
+            token = manifest.stem
+            if not re.fullmatch('[0-9a-f]{32}', token):
+                continue
+            row['file'] = staging / (token + '.part')
+            if row['file'].is_file() and row['expires'] > time.time():
+                pending[token] = row
+            else:
+                manifest.unlink(missing_ok=True)
+                row['file'].unlink(missing_ok=True)
+        except (OSError, ValueError, KeyError, TypeError):
+            logging.warning('Ignoring invalid staged image manifest')
+    for old in staging.glob('*.part'):
+        if old.stem not in pending:
+            old.unlink(missing_ok=True)
     dedup = app.extensions['duplicates']
     guard = threading.Lock()
     slots = threading.BoundedSemaphore(2)
@@ -104,6 +45,7 @@ def install_scraper(app, state):
         for token, row in list(pending.items()):
             if row['expires'] < time.time():
                 row['file'].unlink(missing_ok=True)
+                (staging / (token + '.json')).unlink(missing_ok=True)
                 del pending[token]
 
     def body():
@@ -112,12 +54,16 @@ def install_scraper(app, state):
             abort(400)
         return value
 
-    @app.post('/api/scrape/download')
+    @app.get('/api/scrape/pending')
+    def pending_images():
+        with guard:
+            cleanup()
+            return jsonify(items=[dict(token=token, name=row['name'], width=row['width'], height=row['height'])
+                                  for token, row in pending.items() if row['owner'] == g.user['username']])
+
+    @app.post('/api/extension/upload')
     def fetch_image():
-        data = body()
-        url = data.get('url')
-        if not isinstance(url, str) or not 1 <= len(url.strip()) <= 4096:
-            return jsonify(error='请输入有效图片地址'), 400
+        request.max_content_length = MAX_BYTES + 65536
         if not slots.acquire(blocking=False):
             return jsonify(error='下载繁忙，请稍后重试'), 429
         token = uuid.uuid4().hex
@@ -127,8 +73,23 @@ def install_scraper(app, state):
                 cleanup()
                 if len(pending) >= 100 or sum(r['owner'] == g.user['username'] for r in pending.values()) >= 20:
                     raise ValueError('待保存图片已达上限，请先保存或取消')
-            source = source_homepage(url.strip())
-            final_url = download(url.strip(), target)
+            upload = request.files.get('image')
+            if not upload:
+                raise ValueError('请上传图片文件')
+            source = request.form.get('source', '')
+            # Only actual profile URLs are accepted as creator attribution.
+            if not re.fullmatch(r'https://(?:x\.com/[A-Za-z0-9_]{1,15}|www\.pixiv\.net/users/[0-9]+)', source):
+                source = None
+            page_url = request.form.get('page_url', '')
+            if len(page_url) > 4096 or not page_url.startswith(('https://', 'http://')):
+                page_url = None
+            with target.open('wb') as output:
+                size = 0
+                while chunk := upload.stream.read(65536):
+                    size += len(chunk)
+                    if size > MAX_BYTES:
+                        raise ValueError('单张图片不能超过 32 MB')
+                    output.write(chunk)
             with Image.open(target) as pic:
                 extension = FORMATS.get(pic.format)
                 if not extension:
@@ -141,16 +102,22 @@ def install_scraper(app, state):
                 if pic.getexif().get(274) in (5, 6, 7, 8):
                     width, height = height, width
                 pic.load()
-            name = Path(unquote(urlsplit(final_url).path)).stem
+            name = Path(upload.filename or 'image').stem
             name = re.sub(r'[<>:"/\\|?*\x00-\x1f]', '_', name).strip(' .')[:80] or 'image'
             name += extension
             fp = dedup.compute(target)
             with guard:
-                pending[token] = dict(file=target, owner=g.user['username'], expires=time.time()+1800, name=name, width=width, height=height, fingerprint=fp, source=source)
+                cleanup()
+                if len(pending) >= 100 or sum(r['owner'] == g.user['username'] for r in pending.values()) >= 20:
+                    raise ValueError('待保存图片已达上限，请先保存或取消')
+                row = dict(file=target, owner=g.user['username'], expires=time.time()+7*86400, name=name, width=width, height=height, fingerprint=fp, source=source, page_url=page_url)
+                serialized = dict(row, file=str(target), fingerprint=dict(fp, sample=fp['sample'].hex()))
+                (staging / (token + '.json')).write_text(json.dumps(serialized), encoding='utf-8')
+                pending[token] = row
             return jsonify(token=token, name=name, width=width, height=height)
         except Exception as error:
             target.unlink(missing_ok=True)
-            return jsonify(error=str(error) if isinstance(error, ValueError) else '下载或图片校验失败，请检查直链是否有效'), 400
+            return jsonify(error=str(error) if isinstance(error, ValueError) else '图片上传或校验失败'), 400
         finally:
             slots.release()
 
@@ -166,6 +133,7 @@ def install_scraper(app, state):
                 row = pending.get(token)
                 if row and row['owner'] == g.user['username']:
                     row['file'].unlink(missing_ok=True)
+                    (staging / (token + '.json')).unlink(missing_ok=True)
                     del pending[token]
         return jsonify(ok=True)
 
@@ -277,6 +245,8 @@ def install_scraper(app, state):
                     item = dict(id=identity, name=target.name, path=relative, width=row['width'], height=row['height'], size=stat.st_size, version=version, scanned_at=time.time())
                     if row.get('source'):
                         item['source'] = row['source']
+                    if row.get('page_url'):
+                        item['page_url'] = row['page_url']
                     updated[identity] = item
                     created.append((token, target))
                     results.append(dict(token=token, item=item))
@@ -317,6 +287,7 @@ def install_scraper(app, state):
                             logging.exception('Fingerprint persistence deferred to background')
                         # The commit is complete; temporary cleanup must not turn it into a failure.
                         rollback([row['file']])
+                        rollback([staging / (token + '.json')])
                     saved_items = {r['token']:r['item'] for r in results if 'item' in r}
                     for token,item in saved_items.items():
                         kept = []

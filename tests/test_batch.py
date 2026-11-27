@@ -1,3 +1,4 @@
+from upload_helper import upload
 import sys,unittest,tempfile,os,importlib.util,json
 from pathlib import Path
 from unittest.mock import patch
@@ -10,8 +11,7 @@ class BatchTest(unittest.TestCase):
   self.c=self.m.app.test_client();self.c.post('/api/login',json={'username':'admin','password':'admin'});self.h={'X-CSRF-Token':self.c.get('/api/me').json['csrf']}
  def tearDown(self):self.tmp.cleanup()
  def stage(self):
-  def fake(url,path):Image.new('RGB',(20,30)).save(path,format='PNG');return url
-  with patch('scraper.download',side_effect=fake):return self.c.post('/api/scrape/download',json={'url':'https://example.com/same.png'},headers=self.h).json['token']
+  return upload(self.c,self.h).json['token']
  def save(self,tokens):
   confirmations={}
   for token in tokens:

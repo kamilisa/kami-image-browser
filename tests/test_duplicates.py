@@ -1,3 +1,4 @@
+from upload_helper import upload
 import unittest,sys,tempfile,os,importlib.util,shutil,time,json,threading
 from pathlib import Path
 from unittest.mock import patch
@@ -20,9 +21,7 @@ class DuplicateTest(unittest.TestCase):
  def pairs(self,client=None):return (client or self.c).get('/api/duplicates').json
  def stage(self,path=None):
   path=path or self.photos/'original.png'
-  def fake(url,target):shutil.copyfile(path,target);return url
-  with patch('scraper.download',side_effect=fake):
-   r=self.c.post('/api/scrape/download',json={'url':'https://example.com/import.png'},headers=self.h)
+  r=upload(self.c,self.h,path.read_bytes())
   self.assertEqual(r.status_code,200,r.json);return r.json['token']
  def check(self,tokens):return self.c.post('/api/scrape/check',json={'tokens':tokens},headers=self.h).json
  def test_exact_and_scaled_reuse_and_keep(self):

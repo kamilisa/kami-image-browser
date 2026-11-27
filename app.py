@@ -154,6 +154,8 @@ def scan(mode="incremental"):
                         row = dict(id=identity, name=name, path=relative, width=width, height=height, size=stat.st_size, version=version, scanned_at=old.get('scanned_at', 0) if old else time.time())
                         if old and old.get('source'):
                             row['source'] = old['source']
+                        if old and old.get('page_url'):
+                            row['page_url'] = old['page_url']
                     return row, 'updated' if old else 'added'
             except (OSError, ValueError, UnidentifiedImageError, Image.DecompressionBombError, SyntaxError):
                 return None, 'skipped'
@@ -569,6 +571,19 @@ def trash_action(key,action):
         except (OSError,ValueError):
             return jsonify(error='操作失败，请检查回收站及图片目录权限'),409
 
+
+@app.get('/api/extension/package')
+def extension_package():
+    from io import BytesIO
+    from zipfile import ZipFile, ZIP_DEFLATED
+    buffer = BytesIO()
+    root = Path(__file__).parent / 'extension'
+    with ZipFile(buffer, 'w', ZIP_DEFLATED) as archive:
+        for path in sorted(root.iterdir()):
+            if path.is_file() and path.suffix in ('.json', '.js', '.html', '.png', '.md'):
+                archive.write(path, path.name)
+    buffer.seek(0)
+    return send_file(buffer, mimetype='application/zip', as_attachment=True, download_name='palm-world-chrome.zip')
 
 from backup import install_backup
 install_backup(app, globals())

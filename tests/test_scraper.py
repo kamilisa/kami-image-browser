@@ -1,3 +1,4 @@
+from upload_helper import upload
 import os
 import sys
 import tempfile
@@ -24,11 +25,7 @@ class ScraperTest(unittest.TestCase):
             if check.status_code==200:data=dict(data,confirmations={data['token']:check.json['results'][0]['signature']})
         return self.client.post('/api/scrape/'+path,json=data,headers=self.headers)
     def stage(self):
-        def fake(url,path):
-            Image.new('RGB',(32,24),'blue').save(path,format='PNG')
-            return 'https://images.example/photo.png'
-        with patch('scraper.download',side_effect=fake):
-            result=self.post('download',dict(url='https://images.example/photo.png'))
+        result=upload(self.client,self.headers)
         self.assertEqual(result.status_code,200,result.json)
         return result.json['token']
     def test_save_collision_scan_and_persistence(self):
@@ -67,22 +64,8 @@ class ScraperTest(unittest.TestCase):
         self.client,self.headers=reader,headers
         token=self.stage()
         self.assertEqual(self.post('save',dict(token=token,folder='')).status_code,200)
-    def test_non_images_and_private_urls(self):
-        for url in ('file:///etc/passwd','http://127.0.0.1/x','http://[::1]/x'):
-            self.assertEqual(self.post('download',dict(url=url)).status_code,400)
-        def fake(url,path):
-            path.write_text('<html>not image</html>')
-            return url
-        with patch('scraper.download',side_effect=fake):
-            self.assertEqual(self.post('download',dict(url='https://example.com/x')).status_code,400)
-        self.assertEqual(self.post('download',[]).status_code,400)
-    def test_redirect_private(self):
-        response=unittest.mock.Mock(status=302)
-        response.getheader.return_value='http://127.0.0.1/private'
-        with patch('scraper.socket.getaddrinfo',side_effect=[[(2,1,6,'',('93.184.216.34',80))],[(2,1,6,'',('127.0.0.1',80))]]), patch('scraper.socket.create_connection'), patch('scraper.http.client.HTTPConnection') as conn:
-            conn.return_value.getresponse.return_value=response
-            with self.assertRaises(ValueError):
-                scraper.download('http://example.com/x',root/'test.part')
-            self.assertEqual(conn.call_count,1)
+    def test_non_images_and_removed_url_route(self):
+        self.assertEqual(upload(self.client,self.headers,b'<html>not image</html>').status_code,400)
+        self.assertEqual(self.post('download',dict(url='https://example.com/x')).status_code,404)
 
 if __name__=='__main__':unittest.main()

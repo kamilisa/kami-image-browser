@@ -608,6 +608,8 @@ def extension_package():
     return send_file(buffer, mimetype='application/zip', as_attachment=True, download_name='palm-world-chrome.zip')
 
 from backup import install_backup
+from moving import install_moving
+install_moving(app, globals())
 install_backup(app, globals())
 
 from duplicates import install_duplicates

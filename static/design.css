@@ -67,7 +67,7 @@
 :root #viewer:not(.immersive) #tag-message{line-height:1.5;overflow-wrap:anywhere}
 :root #viewer:not(.immersive) #tag-input{padding:6px 10px;font-size:13px}
 :root #viewer:not(.immersive) #photo-tags .tag-pill button{min-height:0;padding:0 2px}
-:root #preview-folder{color:var(--accent)}
+:root #preview-folder{color:var(--accent);flex:0 1 auto;max-width:45%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 :root #preview-source{color:var(--accent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px;flex:0 0 auto;margin-right:14px}
 :root #preview-source{color:var(--accent);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:220px}
 :root .danger,:root #viewer:not(.immersive) .danger{color:#b63a4b;background:#fff0f2;border:1px solid #f0cbd1}

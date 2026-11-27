@@ -23,7 +23,9 @@ class BackupTest(unittest.TestCase):
         @self.app.before_request
         def user():
             g.user = {'admin': self.admin}
-        self.state = {'TAG_DB': self.db, 'lock': threading.Lock(), 'items': {}}
+        self.index = Path(self.tmp.name) / 'index.json'
+        self.index.write_text('[]')
+        self.state = {'TAG_DB': self.db, 'INDEX': self.index, 'lock': threading.Lock(), 'items': {}}
         install_backup(self.app, self.state)
         self.client = self.app.test_client()
 

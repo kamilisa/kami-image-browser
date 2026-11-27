@@ -61,7 +61,10 @@
 :root #viewer:not(.immersive) .viewer-foot{font-size:11px;padding-top:2px}
 :root #viewer:not(.immersive) button,:root #viewer:not(.immersive) .download-button{min-height:34px;padding:6px 10px;font-size:12px;line-height:1.4}
 :root #viewer:not(.immersive) #metadata-button,:root #viewer:not(.immersive) #fullscreen,:root #viewer:not(.immersive) #close{background:var(--soft);color:var(--ink);border:1px solid var(--line)}
-:root #viewer:not(.immersive) #tag-form{margin-top:5px}
+:root #viewer:not(.immersive) #tag-panel{display:flex;flex-direction:column;gap:8px}
+:root #viewer:not(.immersive) #photo-tags:empty{display:none}
+:root #viewer:not(.immersive) #tag-form{margin:0;align-items:center}
+:root #viewer:not(.immersive) #tag-message{line-height:1.5;overflow-wrap:anywhere}
 :root #viewer:not(.immersive) #tag-input{padding:6px 10px;font-size:13px}
 :root #viewer:not(.immersive) #photo-tags .tag-pill button{min-height:0;padding:0 2px}
 :root #preview-folder{color:var(--accent)}

@@ -81,6 +81,24 @@ def excluded_directory(name):
 def excluded_image_path(relative):
     return any(excluded_directory(part) for part in Path(relative).parts[:-1])
 
+def retained_trash_ids():
+    ids = set()
+    root = PHOTO_DIR / TRASH_NAME
+    for meta in root.glob('*/meta.json') if root.is_dir() else []:
+        try:
+            row = json.loads(meta.read_text(encoding='utf-8'))
+            if isinstance(row.get('id'), str):
+                ids.add(row['id'])
+        except (OSError, ValueError, TypeError):
+            continue
+    return ids
+
+def cleanup_orphan_tags(valid_ids):
+    keep = valid_ids | retained_trash_ids()
+    with closing(sqlite3.connect(TAG_DB, timeout=15)) as con:
+        with con:
+            con.execute('DELETE FROM tags WHERE image_id NOT IN (' + ','.join('?' for _ in keep) + ')', list(keep)) if keep else con.execute('DELETE FROM tags')
+
 items = {}
 index_needs_cleanup = False
 status = {"running": False, "found": 0, "skipped": 0, "error": None, "scanned": False,
@@ -189,6 +207,7 @@ def scan(mode="incremental"):
             consume(batch, pool)
         counts["removed"] = len(previous.keys() - result.keys())
         changed = index_needs_cleanup or mode == 'full' or any(counts[key] for key in ('added','updated','removed')) or not INDEX.exists()
+        cleanup_orphan_tags(set(result))
         if changed:
             temporary = INDEX.with_suffix(".tmp")
             temporary.write_text(json.dumps(list(result.values()), ensure_ascii=False), encoding="utf-8")
@@ -565,6 +584,9 @@ def trash_action(key,action):
                 if request.get_json().get('confirm') != key:
                     return jsonify(error='请确认永久删除'),400
                 image.unlink()
+                with closing(sqlite3.connect(TAG_DB, timeout=15)) as con:
+                    con.execute('DELETE FROM tags WHERE image_id=?', (row.get('id'),))
+                    con.commit()
             (entry/'meta.json').unlink()
             entry.rmdir()
             return jsonify(ok=True)

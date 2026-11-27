@@ -91,4 +91,5 @@ def install_backup(app, state):
                 temp.write_text(json.dumps(list(catalog.values()), ensure_ascii=False), encoding='utf-8')
                 temp.replace(state['INDEX'])
                 state['items'] = catalog
-        return jsonify(images=len(merged), added=added, updated=updated, pending=sum(key not in paths for key in merged))
+        pending_paths = [row.get('path') for row in data['images'] if row.get('image_id') not in paths and row.get('path')]
+        return jsonify(images=len(merged), added=added, updated=updated, pending=len(pending_paths), pending_paths=pending_paths)

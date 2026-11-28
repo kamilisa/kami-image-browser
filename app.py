@@ -343,6 +343,15 @@ def list_images():
                 if list_cache_source is snapshot and items is snapshot:
                     list_cache[ordering] = rows
     total = len(rows)
+    adjacent = request.args.get('adjacent')
+    if adjacent is not None:
+        if ordering != 'name' or request.args.get('direction') not in ('previous', 'next'):
+            return jsonify(error='无效切图请求'), 400
+        position = next((i for i, row in enumerate(rows) if row['id'] == adjacent), None)
+        if position is None:
+            return jsonify(item=None)
+        position += -1 if request.args['direction'] == 'previous' else 1
+        return jsonify(item=with_tags([rows[position]])[0] if 0 <= position < total else None)
     if random_mode:
         import random
         if excluded and not excluded_folders and matching_ids is None and (not query or tag_search) and (folders is None or '' in folders):

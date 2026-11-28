@@ -115,6 +115,9 @@
 .directory-line{display:flex;align-items:center;gap:4px;min-width:0}.directory-children{margin-left:18px;border-left:1px solid var(--line);padding-left:6px}:root .directory-expand{flex:none;width:26px;min-height:30px;padding:2px;background:transparent;color:var(--muted);border:0;box-shadow:none;font-size:18px}.directory-expand:disabled{opacity:0;cursor:default}.directory-line .folder-row{flex:1;min-width:0}.directory-line .folder-row span{min-width:0}.directory-excluded{color:#c45a57}.directory-excluded small{margin-left:auto;white-space:nowrap}.directory-line input{accent-color:var(--accent)}
 
 .gallery.name-layout{position:relative}
+.gallery.name-layout{overflow-anchor:none}
+.virtual-measure{position:fixed;left:-100000px;top:0;visibility:hidden;pointer-events:none;contain:layout style paint;width:1px;height:1px;overflow:hidden}
+.virtual-measure .card{position:absolute;top:0;left:0}
 
 #quick-nav{position:fixed;right:max(12px,env(safe-area-inset-right));bottom: max(28px,env(safe-area-inset-bottom));z-index:20;display:flex;flex-direction:column;gap:4px;padding:6px;border:1px solid var(--line);border-radius:16px;background:var(--surface);box-shadow:0 6px 24px #0002}
 #quick-nav[hidden]{display:none}

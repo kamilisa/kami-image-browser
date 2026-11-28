@@ -1,4 +1,5 @@
 import hashlib
+from bisect import bisect_left
 import re
 import json
 import logging
@@ -367,8 +368,11 @@ def list_images():
     if adjacent is not None:
         if ordering != 'name' or request.args.get('direction') not in ('previous', 'next'):
             return jsonify(error='无效切图请求'), 400
-        position = next((i for i, row in enumerate(rows) if row['id'] == adjacent), None)
-        if position is None:
+        current = snapshot.get(adjacent)
+        if current is None:
+            return jsonify(item=None)
+        position = bisect_left(rows, key(current), key=key)
+        if position >= total or rows[position]['id'] != adjacent:
             return jsonify(item=None)
         position += -1 if request.args['direction'] == 'previous' else 1
         return jsonify(item=with_tags([rows[position]])[0] if 0 <= position < total else None)

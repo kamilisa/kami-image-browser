@@ -3,7 +3,7 @@ const viewer=document.getElementById('viewer'),img=document.getElementById('larg
 const stage=document.createElement('div');stage.id='zoom-stage';img.before(stage);stage.append(img);img.draggable=false;
 const controls=document.createElement('div');controls.id='zoom-controls';controls.hidden=true;
 controls.innerHTML='<button type="button" id="zoom-out" aria-label="缩小">−</button><output id="zoom-value">100%</output><button type="button" id="zoom-in" aria-label="放大">＋</button><button type="button" id="zoom-actual">原始尺寸</button><button type="button" id="zoom-fit">适应窗口</button><span>拖动平移 · 滚轮缩放</span>';
-viewer.append(controls);
+viewer.querySelector('.viewer-foot').append(controls);
 let active=false,row,scale=1,x=0,y=0;const pointers=new Map();let clickGesture=null,clickExit=false;
 let renderFrame=0;
 function render(){if(!active||!row||renderFrame)return;renderFrame=requestAnimationFrame(()=>{renderFrame=0;paint();});}

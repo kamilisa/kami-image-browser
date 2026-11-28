@@ -81,6 +81,11 @@
 :root #viewer.immersive{background:rgba(5,8,14,.98);color:#eee;border:0}
 :root #viewer.immersive button,:root #viewer.immersive .download-button{background:#202735d9;color:#eef2fc;border:1px solid #ffffff26}
 :root #viewer.immersive .viewer-foot,:root #viewer.immersive #preview-folder{color:#ddd}
+:root #viewer.immersive #preview-folder,:root #viewer.immersive #preview-source{display:none}
+:root #viewer.immersive .viewer-foot{display:flex;flex-wrap:wrap;align-items:center;gap:10px 16px;z-index:2;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+:root #viewer.immersive #zoom-controls{position:static;transform:none;order:1;margin:0 auto;max-width:100%;box-sizing:border-box}
+:root #viewer.immersive .viewer-foot>.actions{order:2;flex-wrap:wrap;justify-content:center}
+@media(max-width:650px){:root #viewer.immersive .viewer-foot{justify-content:center}:root #viewer.immersive .viewer-foot>.actions{width:100%;gap:6px}:root #viewer.immersive .viewer-foot>.actions>*{padding:6px 8px;font-size:12px;min-height:34px}:root #viewer.immersive #details{width:100%;text-align:center}}
 :root #metadata-fields details{border-color:var(--line);border-radius:10px}
 :root #metadata-fields summary{background:var(--soft);font-size:13px}
 :root #metadata-fields pre{background:var(--canvas);color:var(--ink)}

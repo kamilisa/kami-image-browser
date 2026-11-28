@@ -8,6 +8,24 @@ const folder=document.getElementById('move-folder'),message=document.getElementB
 folder.onchange=()=>document.getElementById('move-target').textContent='移动后：/photos/'+(folder.value?folder.value+'/':'')+row.name;
 document.getElementById('move-cancel').onclick=()=>{if(!busy)dialog.close();};
 dialog.addEventListener('cancel',e=>{if(busy)e.preventDefault();});
-button.onclick=async()=>{try{row=selectedPhoto;await leaveFullscreen();const data=await api('/api/folders');folder.replaceChildren();for(const f of data.folders){const option=document.createElement('option');option.value=f.path;option.textContent=f.path?'/photos/'+f.path:'/photos（根目录）';folder.append(option);}folder.value=row.path.includes('/')?row.path.slice(0,row.path.lastIndexOf('/')):'';document.getElementById('move-current').textContent='当前位置：/photos/'+row.path;folder.onchange();message.textContent='';dialog.showModal();}catch(e){document.getElementById('preview-message').textContent=e.message;}};
+let folderRequest=null;
+function cancelFolderRequest(){folderRequest?.abort();folderRequest=null;button.disabled=false;}
+document.getElementById('viewer').addEventListener('close',cancelFolderRequest);
+button.onclick=async()=>{
+ if(folderRequest||!selectedPhoto)return;
+ const selected=selectedPhoto,controller=new AbortController();folderRequest=controller;button.disabled=true;
+ const current=()=>folderRequest===controller&&document.getElementById('viewer').open&&selectedPhoto===selected;
+ try{
+  await leaveFullscreen();if(!current())return;
+  const data=await api('/api/folders',{signal:controller.signal});if(!current())return;
+  row=selected;folder.replaceChildren();
+  for(const f of data.folders){const option=document.createElement('option');option.value=f.path;option.textContent=f.path?'/photos/'+f.path:'/photos（根目录）';folder.append(option);}
+  folder.value=row.path.includes('/')?row.path.slice(0,row.path.lastIndexOf('/')):'';
+  document.getElementById('move-current').textContent='当前位置：/photos/'+row.path;
+  folder.onchange();message.textContent='';dialog.showModal();
+ }catch(e){if(e.name!=='AbortError'&&current())document.getElementById('preview-message').textContent=e.message;}
+ finally{if(folderRequest===controller){folderRequest=null;button.disabled=false;}}
+};
+
 document.getElementById('move-confirm').onclick=async()=>{if(busy)return;busy=true;for(const e of dialog.querySelectorAll('button,select'))e.disabled=true;try{const data=await post('/api/image/'+row.id+'/move',{folder:folder.value,version:row.version});dialog.close();document.getElementById('viewer').close();await load(true);preview(data.item);}catch(e){message.textContent=e.message;}finally{busy=false;for(const e of dialog.querySelectorAll('button,select'))e.disabled=false;}};
 })();

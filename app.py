@@ -331,12 +331,21 @@ def list_images():
         if list_cache_source is not snapshot:
             list_cache_source = snapshot
             list_cache = {'random': tuple(snapshot.values())}
-        cached = list_cache.get(ordering) if not filtered else None
+        cached = list_cache.get(ordering)
         base = list_cache['random']
     # Expensive filtering/sorting stays outside the shared catalog lock.
-    if matching_ids is not None:
+    if cached is not None:
+        rows = cached
+        if matching_ids is not None:
+            rows = [row for row in rows if row['id'] in matching_ids]
+    elif matching_ids is not None:
         rows = [snapshot[identity] for identity in matching_ids if identity in snapshot]
     else:
+        if not random_mode:
+            cached = tuple(sorted(base, key=key, reverse=ordering in ('date', 'size')))
+            with lock:
+                if list_cache_source is snapshot and items is snapshot:
+                    list_cache[ordering] = cached
         rows = cached if cached is not None else base
     if query and not tag_search:
         rows = [row for row in rows if query in row['path'].casefold()]

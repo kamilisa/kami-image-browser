@@ -87,6 +87,8 @@ class Duplicates:
         self.event = threading.Event()
         self.mutex = threading.Lock()
         self.run_lock = threading.Lock()
+        self.coverage_lock = threading.Lock()
+        self.coverage_cache = None
         self.progress = dict(phase='waiting', processed=0, total=0, generated=0, reused=0, failed=0, error=None, finished_at=None)
         with self.db() as db:
             db.execute('PRAGMA journal_mode=WAL')
@@ -118,7 +120,8 @@ class Duplicates:
 
     def snapshot(self):
         with self.state['lock']:
-            return dict(self.state['items'])
+            # Catalog mutations publish a replacement dictionary.
+            return self.state['items']
 
     def update(self, **values):
         with self.mutex:
@@ -151,7 +154,8 @@ class Duplicates:
             return fingerprint(path, self.checkpoint if background else lambda: None)
 
     def register(self, item, fp):
-        with self.db() as db:
+        with self.coverage_lock, self.db() as db:
+            self.coverage_cache = None
             db.execute('DELETE FROM bands WHERE id=?', (item['id'],))
             db.execute('INSERT OR REPLACE INTO fingerprints(id,version,algorithm,sha,dhash,aspect,sample,visual,size,mtime) VALUES (?,?,?,?,?,?,?,?,?,?)',
                        (item['id'],item['version'],ALGORITHM,fp['sha'],fp['dhash'],fp['aspect'],fp['sample'],fp['visual'],fp['size'],fp['mtime']))
@@ -215,7 +219,8 @@ class Duplicates:
                 source = self.state['items']
                 catalog = dict(source)
             self.update(phase='running', processed=0, total=len(catalog), generated=0, reused=0, failed=0, error=None, limited=0)
-            with self.db() as db:
+            with self.coverage_lock, self.db() as db:
+                self.coverage_cache = None
                 known = {r['id']:r for r in db.execute('SELECT id,version,algorithm,paired FROM fingerprints')}
                 for identity,row in known.items():
                     if identity not in catalog or catalog[identity]['version'] != row['version'] or row['algorithm'] != ALGORITHM:
@@ -275,9 +280,16 @@ class Duplicates:
         return result
 
     def coverage(self, catalog):
-        with self.db() as db:
-            indexed = sum(r['id'] in catalog and catalog[r['id']]['version']==r['version'] and r['algorithm']==ALGORITHM for r in db.execute('SELECT id,version,algorithm FROM fingerprints'))
-        return dict(indexed=indexed, total=len(catalog), complete=indexed==len(catalog))
+        # Serialize cache population with fingerprint commits so a concurrent
+        # registration cannot leave a stale count cached indefinitely.
+        with self.coverage_lock:
+            if self.coverage_cache is not None and self.coverage_cache[0] is catalog:
+                return dict(self.coverage_cache[1])
+            with self.db() as db:
+                indexed = sum(r['id'] in catalog and catalog[r['id']]['version']==r['version'] and r['algorithm']==ALGORITHM for r in db.execute('SELECT id,version,algorithm FROM fingerprints'))
+            result = dict(indexed=indexed, total=len(catalog), complete=indexed==len(catalog))
+            self.coverage_cache = (catalog, result)
+            return dict(result)
 
     def routes(self):
         @self.app.get('/api/duplicates')

@@ -36,6 +36,21 @@ class DuplicateTest(unittest.TestCase):
   self.fixture();self.run_index();old={r['key'] for r in self.pairs()['items']}
   Image.new('RGB',(40,40),'green').save(self.photos/'original.png');(self.photos/'copy.png').unlink();self.run_index()
   self.assertFalse(old & {r['key'] for r in self.pairs()['items']});self.assertEqual(self.pairs()['coverage']['total'],3)
+ def test_coverage_cache_tracks_registration_and_catalog_changes(self):
+  self.fixture();self.m.scan();catalog=self.service.snapshot()
+  self.assertEqual(self.service.coverage(catalog)['indexed'],0)
+  with patch.object(self.service,'db',side_effect=AssertionError('unchanged coverage read database')):
+   cached=self.service.coverage(self.service.snapshot());cached['indexed']=999
+   self.assertEqual(self.service.coverage(catalog)['indexed'],0)
+  row=next(iter(catalog.values()))
+  self.service.register(row,fingerprint(self.photos/row['path']))
+  self.assertEqual(self.service.coverage(catalog)['indexed'],1)
+  changed=dict(catalog);changed[row['id']]=dict(row,version='changed')
+  self.assertEqual(self.service.coverage(changed)['indexed'],0)
+  remaining={key:value for key,value in catalog.items() if key!=row['id']}
+  self.assertEqual(self.service.coverage(remaining),dict(indexed=0,total=3,complete=False))
+  self.service.run_once()
+  self.assertTrue(self.service.coverage(self.service.snapshot())['complete'])
  def test_restart_uses_fingerprints(self):
   self.fixture();self.run_index();spec=importlib.util.spec_from_file_location('dedup_reload','/app/app.py');m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);service=m.app.extensions['duplicates']
   with patch.object(service,'compute',side_effect=AssertionError('decoded on restart')):service.run_once()

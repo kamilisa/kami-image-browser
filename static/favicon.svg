@@ -1,6 +1,26 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
-  <rect width="64" height="64" rx="16" fill="#173f36"/>
-  <rect x="12" y="13" width="40" height="39" rx="9" fill="#24584a" stroke="#eed7a5" stroke-width="3"/>
-  <circle cx="40" cy="25" r="5" fill="#f1cc79"/>
-  <path d="M16 44 27 30 37 42 44 34 49 42v3a4 4 0 0 1-4 4H20a4 4 0 0 1-4-4Z" fill="#eed7a5"/>
+﻿<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+  <defs>
+    <radialGradient id="blush" cx="50%" cy="55%" r="58%">
+      <stop offset="0" stop-color="#e85b8a"/>
+      <stop offset=".48" stop-color="#f89bb8"/>
+      <stop offset="1" stop-color="#ffd5e2"/>
+    </radialGradient>
+    <path id="petal" d="M32 34C24 29 17 17 22 8Q25 2 29 5L32 9 35 5Q39 2 42 8C47 17 40 29 32 34Z"/>
+  </defs>
+  <g fill="url(#blush)" stroke="#d85a86" stroke-width="1.25" stroke-linejoin="round">
+    <use href="#petal"/>
+    <use href="#petal" transform="rotate(72 32 32)"/>
+    <use href="#petal" transform="rotate(144 32 32)"/>
+    <use href="#petal" transform="rotate(216 32 32)"/>
+    <use href="#petal" transform="rotate(288 32 32)"/>
+  </g>
+  <g stroke="#fff0cf" stroke-width="1.5" stroke-linecap="round">
+    <path d="M32 32V24M32 32 39.6 29.5M32 32 36.7 38.5M32 32 27.3 38.5M32 32 24.4 29.5"/>
+  </g>
+  <g fill="#fff0cf">
+    <circle cx="32" cy="24" r="1.8"/><circle cx="39.6" cy="29.5" r="1.8"/>
+    <circle cx="36.7" cy="38.5" r="1.8"/><circle cx="27.3" cy="38.5" r="1.8"/>
+    <circle cx="24.4" cy="29.5" r="1.8"/>
+  </g>
+  <circle cx="32" cy="32" r="3" fill="#ffd67d"/>
 </svg>

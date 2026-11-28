@@ -7,6 +7,7 @@ import shutil
 import threading
 import time
 import uuid
+from collections import OrderedDict
 from pathlib import Path
 from urllib.parse import urlsplit
 from flask import request, jsonify, g, abort, send_file
@@ -31,6 +32,8 @@ def install_scraper(app, state):
     staging = state['DATA_DIR'] / 'imports'
     staging.mkdir(exist_ok=True)
     pending = {}
+    previews = OrderedDict()
+    preview_bytes = 0
     for manifest in staging.glob('*.json'):
         try:
             row = json.loads(manifest.read_text(encoding='utf-8'))
@@ -54,11 +57,15 @@ def install_scraper(app, state):
     slots = threading.BoundedSemaphore(2)
 
     def cleanup():
+        nonlocal preview_bytes
         for token, row in list(pending.items()):
             if row['expires'] < time.time():
                 row['file'].unlink(missing_ok=True)
                 (staging / (token + '.json')).unlink(missing_ok=True)
                 del pending[token]
+        for token in list(previews):
+            if token not in pending:
+                preview_bytes -= len(previews.pop(token))
 
     def body():
         value = request.get_json(silent=True)
@@ -175,21 +182,39 @@ def install_scraper(app, state):
 
     @app.get('/api/scrape/<token>/preview')
     def downloaded_preview(token):
+        nonlocal preview_bytes
         from io import BytesIO
         with guard:
             cleanup()
             row=pending.get(token)
             if not row or row['owner']!=g.user['username']:
                 abort(404)
+            etag = 'scrape-preview-v1-' + token
+            if request.if_none_match.contains(etag):
+                response = app.response_class(status=304)
+                response.set_etag(etag)
+                response.headers['Cache-Control'] = 'private, no-cache'
+                return response
             try:
-                with state['thumb_slots'], Image.open(row['file']) as image:
-                    from PIL import ImageOps
-                    image.thumbnail((480,480))
-                    image=ImageOps.exif_transpose(image)
-                    buffer=BytesIO()
-                    image.convert('RGB').save(buffer,'JPEG',quality=85)
-                    buffer.seek(0)
-                return send_file(buffer,mimetype='image/jpeg')
+                cached = previews.get(token)
+                if cached is None:
+                    with state['thumb_slots'], Image.open(row['file']) as image:
+                        from PIL import ImageOps
+                        image.thumbnail((480,480))
+                        image=ImageOps.exif_transpose(image)
+                        buffer=BytesIO()
+                        image.convert('RGB').save(buffer,'JPEG',quality=85)
+                        cached = buffer.getvalue()
+                    previews[token] = cached
+                    preview_bytes += len(cached)
+                    while len(previews) > 32 or preview_bytes > 8*1024*1024:
+                        _, removed = previews.popitem(last=False)
+                        preview_bytes -= len(removed)
+                else:
+                    previews.move_to_end(token)
+                response = send_file(BytesIO(cached),mimetype='image/jpeg',etag=etag)
+                response.headers['Cache-Control'] = 'private, no-cache'
+                return response
             except (OSError,ValueError):
                 abort(404)
 

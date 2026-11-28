@@ -9,6 +9,27 @@ from upload_helper import upload
 
 
 class ExtensionTest(unittest.TestCase):
+    def test_preview_reuses_decode_and_checks_owner_before_304(self):
+        from unittest.mock import patch
+        token=upload(self.c,self.h).json['token']
+        url='/api/scrape/'+token+'/preview'
+        response=self.c.get(url)
+        self.assertEqual(response.status_code,200)
+        etag=response.headers['ETag']
+        content=response.data
+        response.close()
+        with patch('scraper.Image.open',side_effect=AssertionError('decoded cached preview')):
+            response=self.c.get(url)
+            self.assertEqual(response.data,content)
+            response.close()
+            self.assertEqual(self.c.get(url,headers={'If-None-Match':etag}).status_code,304)
+        self.c.post('/api/users',json={'username':'other','password':'otherpass'},headers=self.h)
+        other=self.m.app.test_client()
+        other.post('/api/login',json={'username':'other','password':'otherpass'})
+        self.assertEqual(other.get(url,headers={'If-None-Match':etag}).status_code,404)
+        self.c.post('/api/scrape/discard',json={'tokens':[token]},headers=self.h)
+        self.assertEqual(self.c.get(url,headers={'If-None-Match':etag}).status_code,404)
+
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
         root = Path(self.tmp.name)

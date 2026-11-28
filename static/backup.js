@@ -1,6 +1,6 @@
 (()=>{
 const panel=document.getElementById('backup-panel');
-panel.innerHTML='<h3>标签数据备份</h3><p>导出图片与标签、来源的关系为 JSON。包含相对路径、图片标识、标签、来源主页和原始作品页地址，不包含原图、缩略图、查重指纹、账号或密码。</p><p>迁移时保持 /photos 内的相对路径一致。导入会合并标签并恢复来源，不删除已有标签或已有来源；未入库图片的标签关联会保留，扫描后生效。来源会在匹配到现有图片索引时更新。已离开索引的图片以稳定标识保留标签关联。</p><a class="download-button" href="/api/backup/tags" download="gallery-tags.json">导出 JSON</a><form id="backup-import-form"><label>选择备份文件（最多 32 MB）<input id="backup-file" type="file" accept=".json,application/json" required></label><button type="submit">合并导入 JSON</button></form><p id="backup-message" role="status" aria-live="polite"></p>';
+panel.innerHTML='<h3>标签数据备份</h3><p>导出图片与标签、来源的关系为 JSON。包含相对路径、图片标识、标签、来源 URL 和原页面地址，不包含原图、缩略图、查重指纹、账号或密码。</p><p>迁移时保持 /photos 内的相对路径一致。导入会合并标签并恢复来源，不删除已有标签或已有来源；未入库图片的标签关联会保留，扫描后生效。来源会在匹配到现有图片索引时更新。已离开索引的图片以稳定标识保留标签关联。</p><a class="download-button" href="/api/backup/tags" download="gallery-tags.json">导出 JSON</a><form id="backup-import-form"><label>选择备份文件（最多 32 MB）<input id="backup-file" type="file" accept=".json,application/json" required></label><button type="submit">合并导入 JSON</button></form><p id="backup-message" role="status" aria-live="polite"></p>';
 const form=document.getElementById('backup-import-form'),message=document.getElementById('backup-message');
 form.style.marginTop='20px';
 form.onsubmit=async event=>{

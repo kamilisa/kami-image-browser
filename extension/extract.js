@@ -6,9 +6,6 @@ export function originalImage(value){
  if(suffix){url.searchParams.set('format',suffix[1]);url.pathname=url.pathname.slice(0,suffix.index);}
  url.searchParams.set('name','orig');}return url.href;
 }
-export function creatorFromPost(value){
- try{const url=new URL(value);if(!['x.com','www.x.com','twitter.com','www.twitter.com'].includes(url.hostname))return '';
- const match=url.pathname.match(/^\/([A-Za-z0-9_]{1,15})\/status\/\d+(?:\/|$)/);
- return match&&match[1]!=='i'?'https://x.com/'+match[1]:'';}catch{return '';}
+export function pageSource(value){
+ try{const url=new URL(value);return ['http:','https:'].includes(url.protocol)&&!url.username&&!url.password&&value.length<=4096?value:'';}catch{return '';}
 }
-

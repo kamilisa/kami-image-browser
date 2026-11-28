@@ -56,7 +56,7 @@ class ExtensionTest(unittest.TestCase):
         self.assertEqual(result.status_code,200,result.json)
         restarted.scan('full')
         row=next(iter(restarted.items.values()))
-        self.assertEqual(row['source'],'https://x.com/artist')
+        self.assertEqual(row['source'],'https://x.com/artist/status/123')
         self.assertEqual(row['page_url'],'https://x.com/artist/status/123')
         self.assertFalse(c.get('/api/scrape/pending').json['items'])
         self.assertFalse(list((restarted.DATA_DIR/'imports').glob('*.json')))
@@ -67,7 +67,7 @@ class ExtensionTest(unittest.TestCase):
         token = r.json['token']
         result = self.c.post('/api/scrape/save', json={'token': token, 'folder': ''}, headers=self.h)
         self.assertEqual(result.status_code, 200, result.json)
-        self.assertEqual(result.json['item']['source'], 'https://x.com/NS_LinAn')
+        self.assertEqual(result.json['item']['source'], 'https://x.com/NS_LinAn/status/2118352554719629633')
 
     def test_owner_and_package(self):
         upload(self.c,self.h)
@@ -78,3 +78,19 @@ class ExtensionTest(unittest.TestCase):
         archive=zipfile.ZipFile(io.BytesIO(self.c.get('/api/extension/package').data))
         for file in ('manifest.json','background.js','extract.js','options.html','options.js','icon.png'):
             self.assertIn(file,archive.namelist())
+
+    def test_generic_page_source_and_backup(self):
+        url='https://example.org/gallery/post?item=42&view=large#image-3'
+        r=upload(self.c,self.h,source='https://x.com/old_artist',page_url=url)
+        self.assertEqual(r.status_code,200,r.json)
+        saved=self.c.post('/api/scrape/save',json={'token':r.json['token'],'folder':''},headers=self.h)
+        self.assertEqual(saved.status_code,200,saved.json)
+        self.assertEqual(saved.json['item']['source'],url)
+        exported=self.c.get('/api/backup/tags').json
+        self.assertTrue(any(row.get('source')==url for row in exported['images']))
+
+    def test_page_source_validation(self):
+        from scraper import page_source
+        for value in ('javascript:alert(1)','data:text/html,test','https://','https://user:pass@example.org','https://example.org/\nfoo','https://example.org/a b'):
+            self.assertIsNone(page_source(value))
+        self.assertEqual(page_source('http://nas.local/page?q=1#image'),'http://nas.local/page?q=1#image')

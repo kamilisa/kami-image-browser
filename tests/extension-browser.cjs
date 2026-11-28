@@ -30,7 +30,7 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
  await page.locator('#scrape-save-step').waitFor({state:'visible'});await page.locator('#scrape-save').click();
  await page.waitForFunction(()=>document.querySelectorAll('.card').length===1);
  await page.locator('#scrape-close').click();await page.locator('.card-preview').first().click();
- assert(await page.locator('#preview-source').isHidden());await page.locator('#close').click();
+ assert(await page.locator('#preview-source').isVisible());assert.equal(await page.locator('#preview-source').getAttribute('href'),'http://127.0.0.1:16545/');await page.locator('#close').click();
  // Send the same image again and require explicit duplicate handling.
  await options.evaluate(async()=>{const module=await import('./background.js');await module.saveImage({menuItemId:'save-gallery',srcUrl:'http://127.0.0.1:16545/picture.jpg',pageUrl:'http://127.0.0.1:16545/'},{});});
  await page.locator('#scrape-button').click();await page.locator('#scrape-duplicates select').first().selectOption('skip');await page.locator('#scrape-review-confirm').click();

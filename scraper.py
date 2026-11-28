@@ -16,13 +16,14 @@ from PIL import Image
 MAX_BYTES = 32 * 1024 * 1024
 FORMATS = {'JPEG': '.jpg', 'PNG': '.png', 'WEBP': '.webp', 'GIF': '.gif', 'BMP': '.bmp', 'TIFF': '.tif'}
 
-def creator_source(page_url):
+def page_source(page_url):
     try:
-        parsed = urlsplit(page_url)
-        if parsed.scheme != 'https' or parsed.hostname not in ('x.com', 'www.x.com', 'twitter.com', 'www.twitter.com'):
+        if not isinstance(page_url, str) or len(page_url) > 4096 or any(c.isspace() or ord(c) < 32 for c in page_url):
             return None
-        match = re.match(r'^/([A-Za-z0-9_]{1,15})/status/[0-9]+(?:/|$)', parsed.path)
-        return f'https://x.com/{match.group(1)}' if match and match.group(1) != 'i' else None
+        parsed = urlsplit(page_url)
+        if parsed.scheme not in ('http', 'https') or not parsed.hostname or parsed.username or parsed.password:
+            return None
+        return page_url
     except ValueError:
         return None
 
@@ -87,15 +88,9 @@ def install_scraper(app, state):
             upload = request.files.get('image')
             if not upload:
                 raise ValueError('请上传图片文件')
-            source = request.form.get('source', '')
-            # Only actual profile URLs are accepted as creator attribution.
-            if not re.fullmatch(r'https://(?:x\.com/[A-Za-z0-9_]{1,15}|www\.pixiv\.net/users/[0-9]+)', source):
-                source = None
-            page_url = request.form.get('page_url', '')
-            if len(page_url) > 4096 or not page_url.startswith(('https://', 'http://')):
-                page_url = None
-            if not source and page_url:
-                source = creator_source(page_url)
+            page_url = page_source(request.form.get('page_url', ''))
+            # Prefer the captured page; accept source-only uploads from old clients.
+            source = page_url or page_source(request.form.get('source', ''))
             with target.open('wb') as output:
                 size = 0
                 while chunk := upload.stream.read(65536):

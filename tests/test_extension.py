@@ -15,6 +15,7 @@ class ExtensionTest(unittest.TestCase):
         url='/api/scrape/'+token+'/preview'
         response=self.c.get(url)
         self.assertEqual(response.status_code,200)
+        self.assertEqual(response.headers['Cache-Control'],'private, no-cache')
         etag=response.headers['ETag']
         content=response.data
         response.close()
@@ -22,11 +23,17 @@ class ExtensionTest(unittest.TestCase):
             response=self.c.get(url)
             self.assertEqual(response.data,content)
             response.close()
-            self.assertEqual(self.c.get(url,headers={'If-None-Match':etag}).status_code,304)
+            checked=self.c.get(url,headers={'If-None-Match':etag})
+            self.assertEqual(checked.status_code,304)
+            self.assertEqual(checked.headers['Cache-Control'],'private, no-cache')
         self.c.post('/api/users',json={'username':'other','password':'otherpass'},headers=self.h)
         other=self.m.app.test_client()
         other.post('/api/login',json={'username':'other','password':'otherpass'})
         self.assertEqual(other.get(url,headers={'If-None-Match':etag}).status_code,404)
+        anonymous=self.m.app.test_client()
+        denied=anonymous.get(url,headers={'If-None-Match':etag})
+        self.assertEqual(denied.status_code,401)
+        self.assertEqual(denied.headers['Cache-Control'],'no-store')
         self.c.post('/api/scrape/discard',json={'tokens':[token]},headers=self.h)
         self.assertEqual(self.c.get(url,headers={'If-None-Match':etag}).status_code,404)
 

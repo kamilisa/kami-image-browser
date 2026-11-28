@@ -152,7 +152,7 @@ def install_accounts(app, data_dir):
     @app.after_request
     def no_cache(response):
         # Revalidate cached image/static bytes on every use; auth still runs before 304.
-        cacheable = request.method == 'GET' and response.status_code in (200, 304) and (request.endpoint == 'image_file' or (request.endpoint == 'static' and not request.path.endswith('.html')))
+        cacheable = request.method == 'GET' and response.status_code in (200, 304) and (request.endpoint in ('image_file', 'downloaded_preview') or (request.endpoint == 'static' and not request.path.endswith('.html')))
         response.headers['Cache-Control'] = 'private, no-cache' if cacheable else 'no-store'
         if cacheable:
             response.vary.add('Cookie')

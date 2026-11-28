@@ -24,6 +24,7 @@
    cards.forEach((card,i)=>{
     part[i].height=card.getBoundingClientRect().height;
     part[i].space=parseFloat(getComputedStyle(card).marginBottom)||0;
+    part[i].layoutKey=JSON.stringify([part[i].row.width,part[i].row.height,part[i].row.tags||[]]);
    });
    measureBox.replaceChildren();
   }
@@ -98,8 +99,11 @@
   },
   update(row){
    const entry=byId.get(row.id);if(!entry)return;
+   // Existing card callbacks retain this object; keep its identity stable.
+   Object.assign(entry.row,row);
+   if(entry.layoutKey===JSON.stringify([row.width,row.height,row.tags||[]]))return;
    const saved=anchor(),oldHeight=entry.height,oldSpace=entry.space;
-   entry.row=row;measure([entry]);
+   measure([entry]);
    if(entry.height===oldHeight&&entry.space===oldSpace)return;
    columns=Array.from({length:count},()=>[]);heights=Array(count).fill(0);
    entries.forEach(position);height();restore(saved);render();

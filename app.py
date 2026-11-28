@@ -1,4 +1,5 @@
 import hashlib
+import re
 import json
 import logging
 import os
@@ -310,7 +311,9 @@ def list_images():
     # Immutable snapshots are reused until scan/import/delete replaces the catalog.
     global list_cache_source, list_cache
     ordering = 'random' if random_mode else sort if sort in ('date', 'size') else 'name'
-    key = (lambda row: row.get('scanned_at', 0)) if ordering == 'date' else (lambda row: row.get('size', 0)) if ordering == 'size' else (lambda row: (row['name'].casefold(), row['path'].casefold()))
+    def natural(value):
+        return tuple((1, int(part)) if part.isdecimal() else (0, part) for part in re.split(r'(\d+)', value.casefold()))
+    key = (lambda row: row.get('scanned_at', 0)) if ordering == 'date' else (lambda row: row.get('size', 0)) if ordering == 'size' else (lambda row: (natural(row['name']), row['path'].casefold(), row['path']))
     filtered = bool(excluded_folders) or matching_ids is not None or (query and not tag_search) or (folders is not None and '' not in folders)
     with lock:
         snapshot = items

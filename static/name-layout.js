@@ -1,0 +1,17 @@
+// Keep a sorted DOM list while assigning successive cards to independent columns.
+function layoutNames(){
+ const gallery=document.getElementById('gallery');
+ const active=sort==='name'&&!isRandomBrowse();
+ gallery.classList.toggle('name-layout',active);
+ const cards=[...gallery.children];
+ if(!active){gallery.style.height='';for(const card of cards){card.style.cssText='';}return;}
+ const style=getComputedStyle(gallery),count=parseInt(style.columnCount)||1,gap=parseFloat(style.columnGap)||0;
+ const width=(gallery.clientWidth-gap*(count-1))/count,heights=Array(count).fill(0);
+ cards.forEach((card,index)=>{const column=index%count;card.style.position='absolute';card.style.width=width+'px';card.style.left=column*(width+gap)+'px';card.style.top=heights[column]+'px';heights[column]+=card.getBoundingClientRect().height+(parseFloat(getComputedStyle(card).marginBottom)||0);});
+ gallery.style.height=Math.max(0,...heights)+'px';
+}
+let nameLayoutFrame;
+function scheduleNameLayout(){cancelAnimationFrame(nameLayoutFrame);nameLayoutFrame=requestAnimationFrame(layoutNames);}
+new ResizeObserver(scheduleNameLayout).observe(document.getElementById('gallery'));
+document.getElementById('gallery').addEventListener('load',scheduleNameLayout,true);
+new MutationObserver(scheduleNameLayout).observe(document.getElementById('gallery'),{childList:true,subtree:true,characterData:true});

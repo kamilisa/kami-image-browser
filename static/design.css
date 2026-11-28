@@ -107,3 +107,12 @@
 .directory-line{display:flex;align-items:center;gap:4px;min-width:0}.directory-children{margin-left:18px;border-left:1px solid var(--line);padding-left:6px}:root .directory-expand{flex:none;width:26px;min-height:30px;padding:2px;background:transparent;color:var(--muted);border:0;box-shadow:none;font-size:18px}.directory-expand:disabled{opacity:0;cursor:default}.directory-line .folder-row{flex:1;min-width:0}.directory-line .folder-row span{min-width:0}.directory-excluded{color:#c45a57}.directory-excluded small{margin-left:auto;white-space:nowrap}.directory-line input{accent-color:var(--accent)}
 
 .gallery.name-layout{position:relative}
+
+#quick-nav{position:fixed;right:max(12px,env(safe-area-inset-right));bottom: max(28px,env(safe-area-inset-bottom));z-index:20;display:flex;flex-direction:column;gap:4px;padding:6px;border:1px solid var(--line);border-radius:16px;background:var(--surface);box-shadow:0 6px 24px #0002}
+#quick-nav[hidden]{display:none}
+:root #quick-nav button{display:grid;place-items:center;gap:3px;width:46px;height:52px;padding:5px;border:0;border-radius:10px;background:transparent;color:var(--muted);box-shadow:none}
+#quick-nav button span{font-size:10px;line-height:1.2}
+:root #quick-nav button:hover,:root #quick-nav button[aria-pressed="true"]{background:var(--soft);color:var(--accent)}
+:root #quick-nav button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+#quick-nav button:last-child{border-top:1px solid var(--line);border-radius:0 0 10px 10px}
+@media(max-width:600px){#quick-nav{right:8px;bottom:max(16px,env(safe-area-inset-bottom));padding:4px}:root #quick-nav button{width:40px;height:46px}}

@@ -77,4 +77,16 @@ class PerformanceCorrectness(unittest.TestCase):
         with sqlite3.connect(m.TAG_DB) as con:
             self.assertEqual(con.execute('SELECT image_id,tag,tag_key FROM tags').fetchone(),('existing','Straße','strasse'))
 
+    def test_failed_thumbnail_write_leaves_no_temporary_file(self):
+        m=self.module;m.scan();identity=next(iter(m.items))
+        def failed_save(image,path,*args,**kwargs):
+            Path(path).write_bytes(b'partial jpeg')
+            raise OSError('disk write failed')
+        for kind in ('thumb','preview'):
+            with patch.object(Image.Image,'save',failed_save):
+                self.assertEqual(self.client.get(f'/api/image/{identity}/{kind}').status_code,404)
+            self.assertFalse(list(m.THUMBS.glob('*.tmp')))
+            response=self.client.get(f'/api/image/{identity}/{kind}')
+            self.assertEqual(response.status_code,200);response.close()
+
 if __name__=='__main__':unittest.main()

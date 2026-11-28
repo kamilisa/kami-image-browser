@@ -56,8 +56,13 @@ def install_scraper(app, state):
     guard = threading.Lock()
     slots = threading.BoundedSemaphore(2)
 
-    def cleanup():
+    def release_preview(token):
         nonlocal preview_bytes
+        cached = previews.pop(token, None)
+        if cached is not None:
+            preview_bytes -= len(cached)
+
+    def cleanup():
         for token, row in list(pending.items()):
             if row['expires'] < time.time():
                 row['file'].unlink(missing_ok=True)
@@ -65,7 +70,7 @@ def install_scraper(app, state):
                 del pending[token]
         for token in list(previews):
             if token not in pending:
-                preview_bytes -= len(previews.pop(token))
+                release_preview(token)
 
     def body():
         value = request.get_json(silent=True)
@@ -150,6 +155,7 @@ def install_scraper(app, state):
                     row['file'].unlink(missing_ok=True)
                     (staging / (token + '.json')).unlink(missing_ok=True)
                     del pending[token]
+                    release_preview(token)
         return jsonify(ok=True)
 
     def duplicate_info(token, catalog):
@@ -309,6 +315,7 @@ def install_scraper(app, state):
                     state['status'].update(scanned=True, found=len(updated))
                     for token, _ in created:
                         row = pending.pop(token)
+                        release_preview(token)
                         item = next(r['item'] for r in results if r['token']==token)
                         try:
                             fp = dict(row['fingerprint'])

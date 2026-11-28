@@ -481,8 +481,11 @@ def image_file(identity, kind):
                     else:
                         background = photo if photo.mode == 'RGB' else photo.convert('RGB')
                     temporary = THUMBS / f"{uuid.uuid4().hex}.tmp"
-                    background.save(temporary, format="JPEG", quality=85)
-                    temporary.replace(target)
+                    try:
+                        background.save(temporary, format="JPEG", quality=85)
+                        temporary.replace(target)
+                    finally:
+                        temporary.unlink(missing_ok=True)
             return send_file(target, mimetype="image/jpeg", conditional=True)
     except (OSError, ValueError, UnidentifiedImageError, Image.DecompressionBombError, SyntaxError):
         abort(404)

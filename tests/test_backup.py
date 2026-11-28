@@ -71,6 +71,27 @@ class BackupTest(unittest.TestCase):
         self.assertEqual(self.client.get('/api/backup/tags').status_code, 403)
         self.assertEqual(self.put([]).status_code, 403)
 
+    def test_unknown_path_count_and_scan_conflict(self):
+        row = self.row('missing.jpg', ['tag'])
+        row['path'] = None
+        result = self.put([row, row]).json
+        self.assertEqual(result['pending'], 1)
+        self.assertIn(row['image_id'], result['pending_paths'][0])
+        self.state['status'] = {'running': True}
+        self.assertEqual(self.put([row]).status_code, 409)
+
+    def test_source_write_failure_does_not_mutate_tags_or_memory(self):
+        from unittest.mock import patch
+        row = self.row('a.jpg', ['new'])
+        self.state['items'][row['image_id']] = {'id': row['image_id'], 'path': 'a.jpg', 'source': 'https://x.com/old'}
+        original = self.state['items'][row['image_id']]
+        row['source'] = 'https://x.com/new'
+        with patch.object(Path, 'replace', side_effect=OSError('disk full')):
+            self.assertEqual(self.put([row]).status_code, 400)
+        self.assertEqual(original['source'], 'https://x.com/old')
+        with sqlite3.connect(self.db) as db:
+            self.assertEqual(db.execute('SELECT COUNT(*) FROM tags').fetchone()[0], 0)
+
     def test_source_export_and_import_updates_index(self):
         path = 'artist/a.jpg'
         identity = hashlib.sha256(path.encode()).hexdigest()

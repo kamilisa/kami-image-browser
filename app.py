@@ -85,20 +85,24 @@ def excluded_image_path(relative):
 def retained_trash_ids():
     ids = set()
     root = PHOTO_DIR / TRASH_NAME
+    if root.is_symlink():
+        raise OSError('Unsafe trash directory; skip tag cleanup')
     for meta in root.glob('*/meta.json') if root.is_dir() else []:
         try:
             row = json.loads(meta.read_text(encoding='utf-8'))
             if isinstance(row.get('id'), str):
                 ids.add(row['id'])
         except (OSError, ValueError, TypeError):
-            continue
+            raise OSError('Unreadable trash metadata; skip tag cleanup')
     return ids
 
 def cleanup_orphan_tags(valid_ids):
     keep = valid_ids | retained_trash_ids()
     with closing(sqlite3.connect(TAG_DB, timeout=15)) as con:
         with con:
-            con.execute('DELETE FROM tags WHERE image_id NOT IN (' + ','.join('?' for _ in keep) + ')', list(keep)) if keep else con.execute('DELETE FROM tags')
+            con.execute('CREATE TEMP TABLE retained_ids(id TEXT PRIMARY KEY)')
+            con.executemany('INSERT INTO retained_ids VALUES (?)', ((identity,) for identity in keep))
+            con.execute('DELETE FROM tags WHERE NOT EXISTS (SELECT 1 FROM retained_ids WHERE id=tags.image_id)')
 
 items = {}
 index_needs_cleanup = False
@@ -208,7 +212,6 @@ def scan(mode="incremental"):
             consume(batch, pool)
         counts["removed"] = len(previous.keys() - result.keys())
         changed = index_needs_cleanup or mode == 'full' or any(counts[key] for key in ('added','updated','removed')) or not INDEX.exists()
-        cleanup_orphan_tags(set(result))
         if changed:
             temporary = INDEX.with_suffix(".tmp")
             temporary.write_text(json.dumps(list(result.values()), ensure_ascii=False), encoding="utf-8")
@@ -218,6 +221,9 @@ def scan(mode="incremental"):
             if changed:
                 items = result
             status.update(scanned=True)
+        # Never remove associations after an incomplete scan or before index commit.
+        if not skipped:
+            cleanup_orphan_tags(set(result))
         if changed:
             keep = {f"{row['version']}{suffix}.jpg" for row in result.values() for suffix in ("-thumb-v2", "-preview", "-full")}
             # Same fixed lock ordering everywhere avoids cleanup/generation races.
@@ -604,11 +610,12 @@ def trash_action(key,action):
                 if request.get_json().get('confirm') != key:
                     return jsonify(error='请确认永久删除'),400
                 image.unlink()
+            (entry/'meta.json').unlink()
+            entry.rmdir()
+            if action == 'purge' and row.get('id') not in items and row.get('id') not in retained_trash_ids() and not safe_path(row['path']).exists():
                 with closing(sqlite3.connect(TAG_DB, timeout=15)) as con:
                     con.execute('DELETE FROM tags WHERE image_id=?', (row.get('id'),))
                     con.commit()
-            (entry/'meta.json').unlink()
-            entry.rmdir()
             return jsonify(ok=True)
         except (OSError,ValueError):
             return jsonify(error='操作失败，请检查回收站及图片目录权限'),409

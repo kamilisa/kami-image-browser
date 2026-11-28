@@ -12,21 +12,25 @@ from flask import abort, g, jsonify, request
 def install_backup(app, state):
     @app.route('/api/backup/tags', methods=['GET', 'POST'])
     def tag_backup():
+        with state['lock']:
+            if request.method == 'POST' and state.get('status', {}).get('running'):
+                return jsonify(error='扫描进行中，请稍后导入'), 409
+            return perform_backup()
+
+    def perform_backup():
         if not g.user['admin']:
             abort(403)
-        with state['lock']:
-            paths = {key: row['path'] for key, row in state['items'].items()}
+        paths = {key: row['path'] for key, row in state['items'].items()}
         if request.method == 'GET':
             records = {}
             with closing(sqlite3.connect(state['TAG_DB'], timeout=15)) as db:
                 for identity, tag in db.execute('SELECT image_id,tag FROM tags ORDER BY image_id,tag'):
                     records.setdefault(identity, {'image_id': identity, 'path': paths.get(identity), 'tags': []})['tags'].append(tag)
-            with state['lock']:
-                for identity, item in state['items'].items():
-                    if item.get('source') or item.get('page_url'):
-                        row = records.setdefault(identity, {'image_id': identity, 'path': item['path'], 'tags': []})
-                        row['source'] = item.get('source')
-                        row['page_url'] = item.get('page_url')
+            for identity, item in state['items'].items():
+                if item.get('source') or item.get('page_url'):
+                    row = records.setdefault(identity, {'image_id': identity, 'path': item['path'], 'tags': []})
+                    row['source'] = item.get('source')
+                    row['page_url'] = item.get('page_url')
             response = app.response_class(json.dumps({
                 'format': 'kami-image-browser-tags', 'version': 2,
                 'exported_at': datetime.now(timezone.utc).isoformat(),
@@ -59,37 +63,46 @@ def install_backup(app, state):
                     return jsonify(error=f'{label}地址无效'), 400
             if source or page_url:
                 attributions[identity] = dict(source=source, page_url=page_url)
-        added = 0
-        with closing(sqlite3.connect(state['TAG_DB'], timeout=15)) as db:
-            with db:
-                db.execute('BEGIN IMMEDIATE')
-                for identity, tags in merged.items():
-                    existing = {r[0] for r in db.execute('SELECT tag FROM tags WHERE image_id=?', (identity,))}
-                    if len(existing | tags) > 20:
-                        # Raising rolls back all preceding records in this import.
-                        db.rollback()
-                        return jsonify(error='合并后有图片超过 20 个标签，未导入任何数据'), 400
-                    new = tags - existing
-                    db.executemany('INSERT INTO tags(image_id,tag,tag_key) VALUES(?,?,?)',
-                                   [(identity, tag, tag.casefold()) for tag in sorted(new)])
-                    added += len(new)
-        updated = 0
-        with state['lock']:
-            catalog = dict(state['items'])
-            for identity, values in attributions.items():
-                item = catalog.get(identity)
-                if not item:
-                    continue
+        added = updated = 0
+        original = state['items']
+        catalog = {key: dict(row) for key, row in original.items()}
+        for identity, values in attributions.items():
+            item = catalog.get(identity)
+            if item:
                 changed = False
-                for key in ('source', 'page_url'):
-                    if values.get(key) and item.get(key) != values[key]:
-                        item[key] = values[key]
+                for key, value in values.items():
+                    if value and item.get(key) != value:
+                        item[key] = value
                         changed = True
                 updated += changed
+        temp = state['INDEX'].with_suffix('.backup.tmp') if updated else None
+        replaced = False
+        try:
+            with closing(sqlite3.connect(state['TAG_DB'], timeout=15)) as db:
+                with db:
+                    db.execute('BEGIN IMMEDIATE')
+                    for identity, tags in merged.items():
+                        existing = {r[0] for r in db.execute('SELECT tag FROM tags WHERE image_id=?', (identity,))}
+                        if len(existing | tags) > 20:
+                            raise ValueError('合并后有图片超过 20 个标签，未导入任何数据')
+                        new = tags - existing
+                        db.executemany('INSERT INTO tags(image_id,tag,tag_key) VALUES(?,?,?)',
+                                       [(identity, tag, tag.casefold()) for tag in sorted(new)])
+                        added += len(new)
+                    if updated:
+                        temp.write_text(json.dumps(list(catalog.values()), ensure_ascii=False), encoding='utf-8')
+                        temp.replace(state['INDEX'])
+                        replaced = True
             if updated:
-                temp = state['INDEX'].with_suffix('.backup.tmp')
-                temp.write_text(json.dumps(list(catalog.values()), ensure_ascii=False), encoding='utf-8')
-                temp.replace(state['INDEX'])
                 state['items'] = catalog
-        pending_paths = [row.get('path') for row in data['images'] if row.get('image_id') not in paths and row.get('path')]
-        return jsonify(images=len(merged), added=added, updated=updated, pending=len(pending_paths), pending_paths=pending_paths)
+        except (OSError, sqlite3.Error, ValueError) as error:
+            if replaced:
+                temp.write_text(json.dumps(list(original.values()), ensure_ascii=False), encoding='utf-8')
+                temp.replace(state['INDEX'])
+            return jsonify(error=str(error) if isinstance(error, ValueError) else '备份写入失败，未完成导入'), 400
+        finally:
+            if temp:
+                temp.unlink(missing_ok=True)
+        missing = {key for key in merged if key not in paths}
+        pending_paths = list(dict.fromkeys(row.get('path') or ('未知路径 · '+row['image_id']) for row in data['images'] if row['image_id'] in missing))
+        return jsonify(images=len(merged), added=added, updated=updated, pending=len(missing), pending_paths=pending_paths)

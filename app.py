@@ -19,6 +19,11 @@ from waitress import serve
 from accounts import install_accounts
 
 app = Flask(__name__, static_folder="static")
+
+@app.get('/favicon.ico')
+def favicon():
+    return app.send_static_file('favicon.ico')
+
 PHOTO_DIR = Path(os.environ.get("PHOTO_DIR", "/photos")).resolve()
 DATA_DIR = Path(os.environ.get("DATA_DIR", "/data"))
 DATA_DIR.mkdir(parents=True, exist_ok=True)

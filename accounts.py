@@ -134,7 +134,7 @@ def install_accounts(app, data_dir):
                 (digest(token), time.time())).fetchone() if token else None
         if row:
             g.user = dict(row)
-        public = request.path in ('/login', '/api/login', '/static/login.js', '/static/style.css', '/static/design.css', '/static/theme.js') or (request.path == '/api/site' and request.method == 'GET')
+        public = request.path in ('/favicon.ico', '/static/favicon.ico', '/static/favicon.svg', '/login', '/api/login', '/static/login.js', '/static/style.css', '/static/design.css', '/static/theme.js') or (request.path == '/api/site' and request.method == 'GET')
         if not public and not g.user:
             if request.path.startswith('/api/'):
                 return jsonify(error='请先登录'), 401

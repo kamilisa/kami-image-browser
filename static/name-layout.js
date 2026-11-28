@@ -1,7 +1,8 @@
-// Keep a sorted DOM list while assigning successive cards to independent columns.
+// Keep DOM order; random batches append to columns without CSS column rebalancing.
 function layoutNames(){
  const gallery=document.getElementById('gallery');
- const active=sort==='name'&&!isRandomBrowse();
+ const random=isRandomBrowse();
+ const active=sort==='name'||random;
  gallery.classList.toggle('name-layout',active);
  const cards=[...gallery.children];
  if(!active){gallery.style.height='';for(const card of cards){card.style.cssText='';}return;}
@@ -10,7 +11,7 @@ function layoutNames(){
  // Write widths together, then measure together: avoid a forced layout per card.
  cards.forEach(card=>{card.style.position='absolute';card.style.width=width+'px';});
  const sizes=cards.map(card=>card.offsetHeight+(parseFloat(getComputedStyle(card).marginBottom)||0));
- cards.forEach((card,index)=>{const column=index%count;card.style.left=column*(width+gap)+'px';card.style.top=heights[column]+'px';heights[column]+=sizes[index];});
+ cards.forEach((card,index)=>{const column=random?heights.indexOf(Math.min(...heights)):index%count;card.style.left=column*(width+gap)+'px';card.style.top=heights[column]+'px';heights[column]+=sizes[index];});
  gallery.style.height=Math.max(0,...heights)+'px';
 }
 let nameLayoutFrame;

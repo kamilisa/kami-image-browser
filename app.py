@@ -50,6 +50,15 @@ def with_tags(rows):
             mapping[identity].append(tag)
     return [dict(row,tags=mapping[row['id']]) for row in rows]
 
+def popular_tags(con):
+    with lock:
+        identities = json.dumps(list(items))
+    return [dict(tag=tag, count=count) for tag, count in con.execute('''
+        SELECT tag, COUNT(*) AS uses FROM tags
+        WHERE image_id IN (SELECT value FROM json_each(?))
+        GROUP BY tag ORDER BY uses DESC, tag LIMIT 8
+    ''', (identities,))]
+
 @app.route('/api/image/<identity>/tags',methods=['GET','POST'])
 def image_tags(identity):
     with lock:
@@ -72,7 +81,7 @@ def image_tags(identity):
                     con.execute('INSERT OR IGNORE INTO tags(image_id,tag,tag_key) VALUES(?,?,?)',(identity,tag,tag.casefold()))
                 else:
                     con.execute('DELETE FROM tags WHERE image_id=? AND tag=?',(identity,tag))
-        return jsonify(tags=[r[0] for r in con.execute('SELECT tag FROM tags WHERE image_id=? ORDER BY tag',(identity,))])
+        return jsonify(tags=[r[0] for r in con.execute('SELECT tag FROM tags WHERE image_id=? ORDER BY tag',(identity,))], popular=popular_tags(con))
 EXTENSIONS = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".tif", ".tiff"}
 lock = threading.Lock()
 thumb_locks = [threading.Lock() for _ in range(32)]

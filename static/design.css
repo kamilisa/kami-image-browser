@@ -115,6 +115,14 @@
 .directory-line{display:flex;align-items:center;gap:4px;min-width:0}.directory-children{margin-left:18px;border-left:1px solid var(--line);padding-left:6px}:root .directory-expand{flex:none;width:26px;min-height:30px;padding:2px;background:transparent;color:var(--muted);border:0;box-shadow:none;font-size:18px}.directory-expand:disabled{opacity:0;cursor:default}.directory-line .folder-row{flex:1;min-width:0}.directory-line .folder-row span{min-width:0}.directory-excluded{color:#c45a57}.directory-excluded small{margin-left:auto;white-space:nowrap}.directory-line input{accent-color:var(--accent)}
 
 .gallery.name-layout{position:relative}
+#tag-editor{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+#tag-editor #tag-form{min-width:0}
+#common-tags{display:flex;flex-wrap:wrap;align-items:center;gap:7px;max-height:82px;overflow:auto;padding:3px}
+#common-tags>span{font-size:12px;color:var(--muted);white-space:nowrap}
+#common-tags>small{color:var(--muted)}
+:root #viewer:not(.immersive) #common-tags button{min-height:28px;padding:3px 9px;font-size:12px;border-radius:999px;max-width:100%;overflow-wrap:anywhere}
+#common-tags button:disabled{opacity:.45;cursor:default}
+@media(max-width:600px){#tag-editor{grid-template-columns:minmax(0,1fr);gap:8px}#common-tags{max-height:66px}}
 #scrape-button{position:relative;overflow:visible}
 #scrape-badge{position:absolute;top:-8px;left:-9px;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;display:grid;place-items:center;border-radius:999px;background:#df4770;color:#fff;border:2px solid var(--surface);font-size:11px;font-weight:700;line-height:1;pointer-events:none;box-shadow:0 2px 5px #0002}
 .gallery.name-layout{overflow-anchor:none}

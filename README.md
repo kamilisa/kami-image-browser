@@ -1,5 +1,7 @@
 # 掌中世界 · Image Browser
 
+当前正式版本：**1.0**（2026-12-01）。以完成目录整理、文档合并及 Docker 部署验证后的代码作为新的正式基线；此前 2.x 编号保留在历史工程记录中。版本调整沿用现有数据目录，无需迁移数据库。浏览器扩展按独立版本号发布。
+
 一个适合本地电脑和 NAS 的轻量图片图库。将图片目录挂载到容器，通过浏览器浏览、搜索、整理图片，无需安装独立数据库或机器学习服务。
 
 使用 Python、Flask、Pillow 和 SQLite，支持 Docker Desktop 与群晖等 Docker 环境。
@@ -93,7 +95,7 @@
    PORT=6544
    ```
 
-   Windows 路径可写为 `F:/Photos`。图片目录需要事先存在，示例中的默认 `./demo-images` 不包含在仓库中。
+   Windows 路径可写为 `F:/Photos`。图片目录需要事先存在，默认 `../demo-images` 位于仓库上一级目录，不包含在仓库中。
 
 3. 在项目目录执行：
 
@@ -117,14 +119,15 @@ ports:
 在源码目录构建适用于 Intel/AMD 设备的镜像：
 
 ```sh
-docker build --platform linux/amd64 -t kami-image-browser:local .
-docker save -o kami-image-browser-amd64.tar kami-image-browser:local
+docker build --platform linux/amd64 -t kami-image-browser:1.0 .
+mkdir -p ../dist
+docker save -o ../dist/kami-image-browser-1.0-amd64.tar kami-image-browser:1.0
 ```
 
 将文件传到目标机器后导入：
 
 ```sh
-docker load -i kami-image-browser-amd64.tar
+docker load -i ../dist/kami-image-browser-1.0-amd64.tar
 ```
 
 也可以在群晖容器管理界面中从文件导入镜像，然后创建容器。配置如下：
@@ -147,7 +150,7 @@ docker load -i kami-image-browser-amd64.tar
 - 管理员可在设置的“数据备份”分页导出、导入标签 JSON，保存图片相对路径、稳定标识、标签、来源 URL 和原页面地址。不包含图片文件、缩略图、查重指纹、账号密码或网站设置。
 - 标签导入采用合并方式，重复标签自动跳过，不删除已有标签或已有来源。迁移后保持 `/photos` 内相对路径一致即可恢复关联；尚未扫描的图片可先导入，扫描后生效。已离开索引的图片仍以稳定标识保留关联。备份最大 32 MB；格式错误或合并后超过每图 20 个标签时，整次导入不写入数据。
 - `/photos` 保存原图，应用回收站位于其中的 `.gallery-trash`。
-- `/data` 保存持久化应用数据。Compose 默认映射到项目目录下的 `data` 文件夹。
+- `/data` 保存持久化应用数据。Compose 默认映射到仓库上一级目录的 `data` 文件夹。
 - 备份或迁移时先停止容器，再完整复制数据目录；图片目录应单独备份。
 - 更换镜像或重建容器时保留原来的 `/photos`、`/data` 映射。
 - 标签按图片相对路径关联。外部重命名或移动文件不会自动迁移原标签；迁移设备时保持 `/photos` 内的相对路径一致。
@@ -161,10 +164,10 @@ docker load -i kami-image-browser-amd64.tar
 后端测试在镜像内执行。例如在项目根目录使用 PowerShell：
 
 ```powershell
-docker run --rm --mount "type=bind,source=$($PWD.Path)/tests,target=/tests,readonly" kami-image-browser:local python -m unittest discover -s /tests -p 'test_*.py'
+docker run --rm --mount "type=bind,source=$($PWD.Path)/tests,target=/tests,readonly" kami-image-browser:1.0 python -m unittest discover -s /tests -p 'test_*.py'
 ```
 
-`tests` 下也包含 Playwright 浏览器测试与性能测量脚本。部分脚本依赖开发环境中的路径、端口或样本，运行前需按本地环境调整。仓库中的性能测量数据来自特定测试环境，不代表所有 NAS 的实际表现。
+`tests` 下也包含 Playwright 浏览器测试与性能测量脚本。部分旧脚本写有原开发机的绝对路径、端口或样本，运行前需按本地环境调整，不能直接指向正式图库。2.20–2.29 的性能与查重测量、2.76 的系统回归结果已合并到 [工程记录](docs/ENGINEERING_HISTORY.md)；这些历史数据不代表当前版本或所有 NAS 的实际表现。
 
 ## 参考项目
 

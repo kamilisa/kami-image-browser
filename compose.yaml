@@ -1,15 +1,15 @@
 services:
   gallery:
     build: .
-    image: kami-image-browser:2.77
+    image: kami-image-browser:1.0
     ports:
       - "127.0.0.1:${PORT:-6544}:8080"
     volumes:
       - type: bind
-        source: ${PHOTO_PATH:-./demo-images}
+        source: ${PHOTO_PATH:-../demo-images}
         target: /photos
         read_only: false
         bind:
           create_host_path: false
-      - ./data:/data
+      - ../data:/data
     restart: unless-stopped

@@ -1,4 +1,15 @@
 /* Gallery visual system: cool neutral surfaces, blue accents, compact controls. */
+@media(max-width:700px){:root header .brand{display:none}:root header{flex-wrap:nowrap}:root header .actions{width:100%;justify-content:flex-end;flex-wrap:nowrap}}
+#extension-devices{display:grid;gap:12px;margin-top:16px}
+:root #scrape-dialog{width:min(920px,95vw);max-width:920px}
+#scrape-duplicates .scrape-review-group{padding:16px 0;border-bottom:1px solid var(--line)}
+#scrape-duplicates .scrape-comparison{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:stretch}
+:root #scrape-duplicates .scrape-comparison img{display:block;width:100%;height:clamp(150px,32vh,320px);object-fit:contain;margin-top:10px}
+#scrape-duplicates .scrape-review-actions{display:flex;justify-content:center;gap:16px;margin-top:18px}
+:root #scrape-duplicates .scrape-review-actions button{min-width:100px;background:var(--surface);color:var(--ink);border:1px solid var(--line)}
+:root #scrape-duplicates .scrape-review-actions button[aria-pressed=true]{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+#scrape-duplicates .scrape-choice-status{text-align:center;min-height:20px}
+@media(max-width:440px){#scrape-duplicates .scrape-comparison{gap:8px}:root #scrape-duplicates .scrape-comparison img{height:180px}#scrape-duplicates .duplicate-photo strong{font-size:12px}}
 :root{--ink:#172033;--muted:#68758b;--green:#365fda;--line:#e1e6ef;--canvas:#f5f7fb;--surface:#fff;--soft:#edf1f7;--accent-soft:#eaf0ff;--accent:#365fda;--on-accent:#fff;--elevation:0 4px 18px #24365608;--focus:#819ff1}
 :root[data-theme=dark]{--ink:#e9edf5;--muted:#a0acc0;--green:#89a8ff;--line:#303949;--canvas:#151921;--surface:#1e2430;--soft:#272f3d;--accent-soft:#293956;--accent:#89a8ff;--on-accent:#14213e;--elevation:0 5px 20px #0002;--focus:#89a8ff}
 :root body{background:var(--canvas);color:var(--ink);font-size:14px;-webkit-font-smoothing:antialiased}
@@ -37,8 +48,10 @@
 :root .card img{background:var(--soft)}
 :root .caption{padding:10px 12px;border-top:1px solid var(--line);line-height:1.4}
 :root .caption small{font-size:11px;font-variant-numeric:tabular-nums;letter-spacing:.3px;color:var(--muted)}
-:root .tag-pill{font-size:11px;font-weight:500;border:1px solid color-mix(in srgb,var(--accent) 20%,var(--line));background:var(--accent-soft);color:var(--accent);padding:4px 9px;border-radius:6px;line-height:1.5}
-:root .tag-search:hover{background:color-mix(in srgb,var(--accent) 15%,var(--accent-soft));color:var(--accent);box-shadow:none}
+:root .tag-pill{--tag-bg:var(--tag-bg-light,var(--accent-soft));--tag-fg:var(--tag-fg-light,var(--accent));font-size:11px;font-weight:500;border:1px solid color-mix(in srgb,var(--tag-fg) 30%,var(--tag-bg));background:var(--tag-bg);color:var(--tag-fg);padding:4px 9px;border-radius:6px;line-height:1.5}
+:root[data-theme=dark] .tag-pill{--tag-bg:var(--tag-bg-dark,var(--accent-soft));--tag-fg:var(--tag-fg-dark,var(--accent))}
+:root .tag-pill{transition:border-color .16s}
+:root .tag-pill:is(button):hover{background:var(--tag-bg);color:var(--tag-fg);border-color:var(--tag-fg);box-shadow:none}
 :root .tag-pill button{background:transparent;color:inherit;border:0;padding:0 3px;box-shadow:none}
 :root .more button{background:var(--surface);border:1px solid var(--line);color:var(--ink);padding:10px 28px}
 :root dialog,:root .panel{background:var(--surface);color:var(--ink);border:1px solid var(--line);border-radius:16px;box-shadow:0 24px 90px #101a3a33}
@@ -46,6 +59,8 @@
 :root dialog h2{font-size:20px;letter-spacing:-.4px;font-weight:650}
 :root dialog h3{font-size:15px;font-weight:600}
 :root .settings input,:root .settings select,:root .panel input,:root #tag-input{background:var(--canvas);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font-size:14px}
+/* Keep form focus indicators inside the settings scroll viewport. */
+:root .settings input:focus-visible,:root .settings select:focus-visible,:root .settings textarea:focus-visible{outline:2px solid var(--focus);outline-offset:-2px}
 :root .settings label,:root .panel label{font-size:13px;font-weight:550}
 :root .settings p{color:var(--muted);font-size:12px}
 :root #settings{padding:24px;max-width:780px;width:min(780px,95vw)}
@@ -115,13 +130,18 @@
 .directory-line{display:flex;align-items:center;gap:4px;min-width:0}.directory-children{margin-left:18px;border-left:1px solid var(--line);padding-left:6px}:root .directory-expand{flex:none;width:26px;min-height:30px;padding:2px;background:transparent;color:var(--muted);border:0;box-shadow:none;font-size:18px}.directory-expand:disabled{opacity:0;cursor:default}.directory-line .folder-row{flex:1;min-width:0}.directory-line .folder-row span{min-width:0}.directory-excluded{color:#c45a57}.directory-excluded small{margin-left:auto;white-space:nowrap}.directory-line input{accent-color:var(--accent)}
 
 .gallery.name-layout{position:relative}
-#tag-editor{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:start}
+#tag-editor{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:18px;align-items:stretch}
 #tag-editor #tag-form{min-width:0}
-#common-tags{display:flex;flex-wrap:wrap;align-items:center;gap:7px;max-height:82px;overflow:auto;padding:3px}
+#common-tags{display:flex;flex-wrap:wrap;align-items:center;align-content:safe center;gap:7px;min-height:40px;max-height:82px;overflow:auto;padding:3px}
 #common-tags>span{font-size:12px;color:var(--muted);white-space:nowrap}
 #common-tags>small{color:var(--muted)}
-:root #viewer:not(.immersive) #common-tags button{min-height:28px;padding:3px 9px;font-size:12px;border-radius:999px;max-width:100%;overflow-wrap:anywhere}
-#common-tags button:disabled{opacity:.45;cursor:default}
+:root #viewer:not(.immersive) #common-tags button{min-height:28px;padding:3px 9px;font-size:12px;border-radius:999px;max-width:100%;overflow-wrap:anywhere;background:var(--tag-bg);color:var(--tag-fg);border-color:color-mix(in srgb,var(--tag-fg) 30%,var(--tag-bg))}
+#common-tags button:disabled{opacity:1;cursor:default}
+#common-tags button[data-added=true]::before{content:'✓ ';font-weight:700}
+:root #viewer:not(.immersive) #common-tags button:not(:disabled){transition:transform .15s,border-color .15s,box-shadow .15s}
+:root #viewer:not(.immersive) #common-tags button:not(:disabled):hover{transform:translateY(-2px);border-color:var(--tag-fg);box-shadow:0 2px 6px color-mix(in srgb,var(--tag-fg) 25%,transparent)}
+:root #viewer:not(.immersive) #common-tags button:not(:disabled):active{transform:translateY(0);box-shadow:none}
+@media(prefers-reduced-motion:reduce){:root #viewer:not(.immersive) #common-tags button:not(:disabled){transition:none}:root #viewer:not(.immersive) #common-tags button:not(:disabled):hover{transform:none}}
 @media(max-width:600px){#tag-editor{grid-template-columns:minmax(0,1fr);gap:8px}#common-tags{max-height:66px}}
 #scrape-button{position:relative;overflow:visible}
 #scrape-badge{position:absolute;top:-8px;left:-9px;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;display:grid;place-items:center;border-radius:999px;background:#df4770;color:#fff;border:2px solid var(--surface);font-size:11px;font-weight:700;line-height:1;pointer-events:none;box-shadow:0 2px 5px #0002}

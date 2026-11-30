@@ -3,6 +3,7 @@ from bisect import bisect_left
 import re
 import json
 import logging
+import math
 import os
 import threading
 import uuid
@@ -533,6 +534,65 @@ def require_admin():
         abort(403)
 
 
+def purge_trash_entry(entry, row):
+    """Shared permanent deletion, called under the gallery lock."""
+    image = entry/'image'
+    if entry.is_symlink() or image.is_symlink() or (entry/'meta.json').is_symlink():
+        raise ValueError('Unsafe trash entry')
+    # Validate metadata before deleting any file.
+    path = safe_path(row['path'])
+    identity = row['id']
+    image.unlink(missing_ok=True)
+    (entry/'meta.json').unlink()
+    entry.rmdir()
+    try:
+        retained = retained_trash_ids()
+    except OSError:
+        logging.exception('Trash item deleted; tag cleanup skipped due to unreadable remaining metadata')
+        return
+    if identity not in items and identity not in retained and not path.exists():
+        with closing(sqlite3.connect(TAG_DB, timeout=15)) as con:
+            con.execute('DELETE FROM tags WHERE image_id=?', (identity,))
+            con.commit()
+
+
+def cleanup_expired_trash(now=None):
+    from werkzeug.exceptions import HTTPException
+    cutoff = (time.time() if now is None else now) - app.extensions['trash_retention_days']() * 86400
+    removed = 0
+    root = PHOTO_DIR / TRASH_NAME
+    if root.is_symlink() or not root.exists():
+        return removed
+    for entry in list(root.iterdir()):
+        with lock:
+            if status['running']:
+                break
+            try:
+                if (len(entry.name) != 32 or any(c not in '0123456789abcdef' for c in entry.name)
+                        or entry.is_symlink() or not entry.is_dir() or (entry/'meta.json').is_symlink()
+                        or (entry/'image').is_symlink()):
+                    continue
+                row = json.loads((entry/'meta.json').read_text(encoding='utf-8'))
+                deleted = row.get('deleted_at') if isinstance(row, dict) else None
+                if type(deleted) not in (int, float) or not math.isfinite(deleted) or deleted <= 0 or deleted >= cutoff:
+                    continue
+                purge_trash_entry(entry, row)
+                removed += 1
+            except (OSError, ValueError, KeyError, TypeError, sqlite3.Error, HTTPException):
+                logging.exception('Automatic trash cleanup skipped an invalid or inaccessible entry')
+    return removed
+
+
+def trash_cleanup_worker():
+    while True:
+        try:
+            with app.app_context():
+                cleanup_expired_trash()
+        except Exception:
+            logging.exception('Automatic trash cleanup failed; will retry in one day')
+        threading.Event().wait(86400)
+
+
 @app.post('/api/image/<identity>/trash')
 def move_to_trash(identity):
     global items
@@ -639,13 +699,10 @@ def trash_action(key,action):
             else:
                 if request.get_json().get('confirm') != key:
                     return jsonify(error='请确认永久删除'),400
-                image.unlink()
+                purge_trash_entry(entry, row)
+                return jsonify(ok=True)
             (entry/'meta.json').unlink()
             entry.rmdir()
-            if action == 'purge' and row.get('id') not in items and row.get('id') not in retained_trash_ids() and not safe_path(row['path']).exists():
-                with closing(sqlite3.connect(TAG_DB, timeout=15)) as con:
-                    con.execute('DELETE FROM tags WHERE image_id=?', (row.get('id'),))
-                    con.commit()
             return jsonify(ok=True)
         except (OSError,ValueError):
             return jsonify(error='操作失败，请检查回收站及图片目录权限'),409
@@ -677,4 +734,5 @@ install_scraper(app, globals())
 
 if __name__ == "__main__":
     app.extensions['duplicates'].start()
+    threading.Thread(target=trash_cleanup_worker, name='trash-cleanup', daemon=True).start()
     serve(app, host="0.0.0.0", port=8080, threads=8)

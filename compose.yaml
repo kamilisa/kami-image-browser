@@ -1,7 +1,7 @@
 services:
   gallery:
     build: .
-    image: kami-image-browser:1.0
+    image: kami-image-browser:latest
     ports:
       - "127.0.0.1:${PORT:-6544}:8080"
     volumes:

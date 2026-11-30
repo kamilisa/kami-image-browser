@@ -33,9 +33,18 @@ def install_accounts(app, data_dir):
                 token TEXT PRIMARY KEY, user_id INTEGER NOT NULL,
                 csrf TEXT NOT NULL, expires REAL NOT NULL);
             CREATE TABLE IF NOT EXISTS settings (key TEXT PRIMARY KEY, value TEXT NOT NULL);
-            CREATE TABLE IF NOT EXISTS extension_tokens (user_id INTEGER PRIMARY KEY, digest TEXT UNIQUE NOT NULL);
+            CREATE TABLE IF NOT EXISTS extension_devices (
+                id TEXT PRIMARY KEY, user_id INTEGER NOT NULL, digest TEXT UNIQUE NOT NULL,
+                name TEXT NOT NULL, created_at REAL);
             CREATE TABLE IF NOT EXISTS attempts (address TEXT PRIMARY KEY, count INTEGER, started REAL);
         ''')
+        # Preserve existing pairings while migrating the former one-token-per-user table.
+        con.execute('BEGIN IMMEDIATE')
+        if con.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='extension_tokens'").fetchone():
+            for row in con.execute('SELECT user_id,digest FROM extension_tokens').fetchall():
+                con.execute('INSERT INTO extension_devices VALUES (?,?,?,?,?)',
+                            (secrets.token_urlsafe(12), row['user_id'], row['digest'], '原有设备', None))
+            con.execute('DROP TABLE extension_tokens')
         if not con.execute('SELECT 1 FROM users LIMIT 1').fetchone():
             con.execute('INSERT INTO users(username,password,admin,default_password) VALUES(?,?,1,1)',
                         ('admin', generate_password_hash('admin')))
@@ -43,6 +52,7 @@ def install_accounts(app, data_dir):
         con.execute("INSERT OR IGNORE INTO settings VALUES('scan_workers','auto')")
         con.execute("INSERT OR IGNORE INTO settings VALUES('site_title','掌中世界')")
         con.execute("INSERT OR IGNORE INTO settings VALUES('site_motto','LOCAL GALLERY')")
+        con.execute("INSERT OR IGNORE INTO settings VALUES('trash_retention_days','90')")
 
     from preferences import install_preferences
     install_preferences(app, db)
@@ -88,15 +98,35 @@ def install_accounts(app, data_dir):
 
     @app.post('/api/extension/token')
     def extension_token():
+        name = body().get('name', '未命名设备')
+        if not isinstance(name, str) or not 1 <= len(name.strip()) <= 60:
+            return jsonify(error='设备名称需为 1–60 个字符'), 400
         token = secrets.token_urlsafe(32)
+        identity = secrets.token_urlsafe(12)
+        created = time.time()
         with db() as con:
-            con.execute('INSERT OR REPLACE INTO extension_tokens VALUES (?,?)', (g.user['id'], digest(token)))
-        return jsonify(token=token)
+            con.execute('INSERT INTO extension_devices VALUES (?,?,?,?,?)',
+                        (identity, g.user['id'], digest(token), name.strip(), created))
+        return jsonify(token=token, id=identity, name=name.strip(), created_at=created)
+
+    @app.get('/api/extension/tokens')
+    def extension_tokens():
+        with db() as con:
+            items = [dict(row) for row in con.execute(
+                'SELECT id,name,created_at FROM extension_devices WHERE user_id=? ORDER BY created_at DESC,id',
+                (g.user['id'],))]
+        return jsonify(items=items)
 
     @app.post('/api/extension/revoke')
     def revoke_extension():
+        identity = body().get('id')
+        if not isinstance(identity, str) or not identity:
+            return jsonify(error='请选择需要撤销的设备'), 400
         with db() as con:
-            con.execute('DELETE FROM extension_tokens WHERE user_id=?', (g.user['id'],))
+            result = con.execute('DELETE FROM extension_devices WHERE id=? AND user_id=?',
+                                 (identity, g.user['id']))
+            if not result.rowcount:
+                return jsonify(error='设备不存在或已撤销'), 404
         return jsonify(ok=True)
 
     @app.get('/api/extension/ping')
@@ -106,6 +136,23 @@ def install_accounts(app, data_dir):
     def admin_only():
         if not g.user['admin']:
             abort(403)
+
+    def trash_retention_days():
+        with db() as con:
+            return int(con.execute("SELECT value FROM settings WHERE key='trash_retention_days'").fetchone()[0])
+
+    app.extensions['trash_retention_days'] = trash_retention_days
+
+    @app.route('/api/trash/settings', methods=['GET', 'POST'])
+    def trash_settings():
+        admin_only()
+        if request.method == 'POST':
+            days = body().get('days')
+            if type(days) is not int or not 1 <= days <= 36500:
+                return jsonify(error='保留天数需为 1–36500 的整数'), 400
+            with db() as con:
+                con.execute("UPDATE settings SET value=? WHERE key='trash_retention_days'", (str(days),))
+        return jsonify(days=trash_retention_days())
 
     def body():
         value = request.get_json()
@@ -122,7 +169,7 @@ def install_accounts(app, data_dir):
             if not value.startswith('Bearer ') or len(value) > 256:
                 return jsonify(error='请配置有效的扩展配对令牌'), 401
             with db() as con:
-                row = con.execute('SELECT users.* FROM users JOIN extension_tokens e ON e.user_id=users.id WHERE e.digest=?', (digest(value[7:]),)).fetchone()
+                row = con.execute('SELECT users.* FROM users JOIN extension_devices e ON e.user_id=users.id WHERE e.digest=?', (digest(value[7:]),)).fetchone()
             if not row:
                 return jsonify(error='配对令牌无效或已撤销'), 401
             g.user = dict(row)

@@ -57,7 +57,7 @@ class ExtensionTest(unittest.TestCase):
     def tearDown(self):
         self.tmp.cleanup()
 
-    def test_token_scope_rotation_and_revocation(self):
+    def test_token_scope_multiple_devices_and_revocation(self):
         self.assertEqual(self.c.post('/api/extension/token', json={}).status_code,403)
         token = self.c.post('/api/extension/token',json={},headers=self.h).json['token']
         headers = {'Authorization':'Bearer '+token}
@@ -65,11 +65,13 @@ class ExtensionTest(unittest.TestCase):
         self.assertEqual(c.get('/api/extension/ping',headers=headers).status_code,200)
         self.assertEqual(c.get('/api/images',headers=headers).status_code,401)
         self.assertEqual(c.post('/api/extension/upload',data={}).status_code,401)
-        self.c.post('/api/extension/token',json={},headers=self.h)
-        self.assertEqual(c.get('/api/extension/ping',headers=headers).status_code,401)
-        token = self.c.post('/api/extension/token',json={},headers=self.h).json['token']
-        self.c.post('/api/extension/revoke',json={},headers=self.h)
-        self.assertEqual(c.get('/api/extension/ping',headers={'Authorization':'Bearer '+token}).status_code,401)
+        second = self.c.post('/api/extension/token',json={'name':'笔记本'},headers=self.h).json
+        self.assertEqual(c.get('/api/extension/ping',headers=headers).status_code,200)
+        self.assertEqual(c.get('/api/extension/ping',headers={'Authorization':'Bearer '+second['token']}).status_code,200)
+        self.assertEqual(self.c.post('/api/extension/revoke',json={},headers=self.h).status_code,400)
+        self.assertEqual(self.c.post('/api/extension/revoke',json={'id':second['id']},headers=self.h).status_code,200)
+        self.assertEqual(c.get('/api/extension/ping',headers={'Authorization':'Bearer '+second['token']}).status_code,401)
+        self.assertEqual(c.get('/api/extension/ping',headers=headers).status_code,200)
 
     def test_queue_survives_restart_and_source_scan(self):
         r=upload(self.c,self.h,source='https://x.com/artist',page_url='https://x.com/artist/status/123')

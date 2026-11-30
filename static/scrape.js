@@ -1,13 +1,13 @@
 (()=>{
 const dialog=document.createElement('dialog');dialog.className='settings scrape-dialog';dialog.id='scrape-dialog';
-dialog.innerHTML='<div class="viewer-head"><h2>刮削图片</h2><button id="scrape-close" aria-label="关闭刮削">✕</button></div><section id="scrape-input-step"><p>在浏览器图片上右键“保存至掌中世界”，然后在此处理待入库图片。队列保留 7 天，关闭窗口不会丢弃。</p><div id="scrape-pending" class="scrape-pending"></div><button id="scrape-download">刷新待处理图片</button></section><section id="scrape-review-step" hidden><h3>下载查重</h3><p id="scrape-coverage"></p><p>疑似重复需要人工确认。跳过只清除本次下载，不删除图库中的图片。</p><div id="scrape-duplicates"></div><button id="scrape-review-confirm">确认并选择保存目录</button></section><section id="scrape-save-step" hidden><h3>选择保存位置</h3><p>图片将保存到所选目录，并立即加入图库。同名文件会自动编号。</p><div id="scrape-folders"></div><button id="scrape-save">保存</button></section><p id="scrape-progress" role="status" aria-live="polite"></p><ul id="scrape-results"></ul>';
+dialog.innerHTML='<div class="viewer-head"><h2>刮削图片</h2><button id="scrape-close" aria-label="关闭刮削">✕</button></div><section id="scrape-input-step"><p>在浏览器图片上右键“保存至掌中世界”，然后在此处理待入库图片。队列保留 7 天，关闭窗口不会丢弃。</p><div id="scrape-pending" class="scrape-pending"></div><button id="scrape-download">刷新待处理图片</button></section><section id="scrape-review-step" hidden><h3>下载查重</h3><p id="scrape-coverage"></p><p>左侧 A 为当前刮削图片，右侧 B 为重复候选。选择保留或丢弃后，点击下方确认；丢弃只清除 A 的本次下载，不删除图库图片。</p><div id="scrape-duplicates"></div><button id="scrape-review-confirm">确认并选择保存目录</button></section><section id="scrape-save-step" hidden><h3>选择保存位置</h3><p>图片将保存到所选目录，并立即加入图库。同名文件会自动编号。</p><div id="scrape-folders"></div><button id="scrape-save">保存</button></section><p id="scrape-progress" role="status" aria-live="polite"></p><ul id="scrape-results"></ul>';
 document.body.append(dialog);
 const discardButton=document.createElement('button');discardButton.id='scrape-discard';discardButton.className='secondary';discardButton.textContent='丢弃当前待处理图片';dialog.append(discardButton);
 
 let busy=false,pending=[],checks=new Map(),confirmations={};
 const destinations=new Map();
 const el=id=>document.getElementById(id);
-function setBusy(value){busy=value;if(!value)window.refreshScrapeBadge?.();for(const id of ['scrape-discard','scrape-close','scrape-download','scrape-save','scrape-review-confirm'])el(id).disabled=value;for(const input of dialog.querySelectorAll('textarea,input,select'))input.disabled=value;}
+function setBusy(value){busy=value;if(!value)window.refreshScrapeBadge?.();for(const id of ['scrape-discard','scrape-close','scrape-download','scrape-save','scrape-review-confirm'])el(id).disabled=value;for(const input of dialog.querySelectorAll('textarea,input,select,.scrape-review-actions button'))input.disabled=value;}
 function result(text){const li=document.createElement('li');li.textContent=text;el('scrape-results').append(li);}
 function renderPending(){const box=el('scrape-pending');box.replaceChildren();for(const row of pending){const card=document.createElement('article');card.className='scrape-pending-card';const image=document.createElement('img');image.src='/api/scrape/'+row.token+'/preview';image.alt=row.name;image.loading='lazy';const label=document.createElement('div');label.textContent=row.name+' · '+row.width+' × '+row.height;card.append(image,label);box.append(card);}}function step(name){for(const key of ['input','review','save'])el(`scrape-${key}-step`).hidden=key!==name;}
 async function folders(){
@@ -22,7 +22,46 @@ for(const row of pending){
  label.append(title,select);card.append(img,label);el('scrape-folders').append(card);
 }step('save');}
 function matchKey(match){return match.item?`${match.item.id}:${match.item.version}`:`pending:${match.pending_token}`;}
-function renderReview(data){checks=new Map(data.results.map(r=>[r.token,r]));confirmations={};step('review');el('scrape-duplicates').replaceChildren();el('scrape-coverage').textContent=data.coverage.complete?`已与图库 ${data.coverage.total} 张图片及本批下载进行比对。`:`图库指纹尚未齐全（${data.coverage.indexed}/${data.coverage.total}），本次仅比对已建立指纹的图片及本批下载；其余由后台补查。`;for(const row of pending){const check=checks.get(row.token);const group=document.createElement('section');group.dataset.token=row.token;const title=document.createElement('h4');title.textContent=row.name;group.append(title);const own=document.createElement('img');own.src=`/api/scrape/${row.token}/preview`;own.alt=row.name;own.style.cssText='width:100%;height:140px;object-fit:contain';group.append(own);if(check.matches.length){const description=document.createElement('p');description.textContent=`发现 ${check.matches.length} 个重复候选${check.limited?'（仅展示部分）':''}`;group.append(description);const pairs=document.createElement('div');pairs.className='duplicate-pair';for(const match of check.matches){const card=document.createElement('article');card.className='duplicate-photo';const img=document.createElement('img');img.loading='lazy';img.src=match.item?`/api/image/${match.item.id}/thumb?v=${match.item.version}`:`/api/scrape/${match.pending_token}/preview`;img.alt='重复候选';const label=document.createElement('p');label.textContent=(match.kind==='exact'?'完全重复：':'疑似重复：')+(match.item?match.item.path:`本批下载 · ${match.name}`);card.append(img,label);if(match.item){const open=document.createElement('button');open.textContent='查看详情';open.className='secondary';open.onclick=()=>preview(match.item);card.append(open);}pairs.append(card);}group.append(pairs);const select=document.createElement('select');select.setAttribute('aria-label',`${row.name} 重复处理`);select.innerHTML='<option value="">请选择处理方式</option><option value="keep">仍然保存这张</option><option value="skip">跳过这张下载</option>';group.append(select);}else{const note=document.createElement('p');note.textContent='已比对范围内未发现重复。';group.append(note);}el('scrape-duplicates').append(group);}}
+function renderReview(data){
+ checks=new Map(data.results.map(r=>[r.token,r]));confirmations={};step('review');
+ el('scrape-duplicates').replaceChildren();
+ el('scrape-coverage').textContent=data.coverage.complete?`已与图库 ${data.coverage.total} 张图片及本批下载进行比对。`:`图库指纹尚未齐全（${data.coverage.indexed}/${data.coverage.total}），本次仅比对已建立指纹的图片及本批下载；其余由后台补查。`;
+ function photo(src,name,caption){
+  const card=document.createElement('article');card.className='duplicate-photo';
+  const label=document.createElement('strong');label.textContent=caption;
+  const image=document.createElement('img');image.src=src;image.alt=name;image.loading='lazy';
+  const detail=document.createElement('p');detail.textContent=name;
+  card.append(label,image,detail);return card;
+ }
+ for(const row of pending){
+  const check=checks.get(row.token),group=document.createElement('section');
+  group.dataset.token=row.token;group.className='scrape-review-group';
+  const title=document.createElement('h4');title.textContent=row.name;group.append(title);
+  if(check.matches.length){
+   group.dataset.choice='';
+   const description=document.createElement('p');description.textContent=`发现 ${check.matches.length} 个重复候选${check.limited?'（仅展示部分）':''}`;group.append(description);
+   for(const match of check.matches){
+    const pair=document.createElement('div');pair.className='duplicate-pair scrape-comparison';
+    const own=photo(`/api/scrape/${row.token}/preview`,row.name,'A · 当前刮削图片');
+    const candidate=photo(match.item?`/api/image/${match.item.id}/preview?v=${match.item.version}`:`/api/scrape/${match.pending_token}/preview`,match.item?match.item.path:`本批下载 · ${match.name}`,`B · ${match.kind==='exact'?'完全重复':'疑似重复'}`);
+    if(match.item){const open=document.createElement('button');open.textContent='查看详情';open.className='secondary';open.onclick=()=>preview(match.item);candidate.append(open);}
+    pair.append(own,candidate);group.append(pair);
+   }
+   const actions=document.createElement('div');actions.className='scrape-review-actions';actions.setAttribute('role','group');actions.setAttribute('aria-label',row.name+' 重复处理');
+   const status=document.createElement('p');status.className='scrape-choice-status';status.setAttribute('role','status');status.textContent='请选择如何处理 A 图片';
+   for(const [value,label] of [['keep','保留'],['skip','丢弃']]){
+    const button=document.createElement('button');button.textContent=label;button.dataset.choice=value;button.setAttribute('aria-pressed','false');button.disabled=busy;
+    button.onclick=()=>{if(busy)return;group.dataset.choice=value;for(const item of actions.children)item.setAttribute('aria-pressed',String(item===button));status.textContent=value==='keep'?'已选择保留 A，确认后选择保存目录。':'已选择丢弃 A，确认后移除本次下载。';};
+    actions.append(button);
+   }
+   group.append(actions,status);
+  }else{
+   const own=photo(`/api/scrape/${row.token}/preview`,row.name,'当前刮削图片');
+   const note=document.createElement('p');note.textContent='已比对范围内未发现重复。';group.append(own,note);
+  }
+  el('scrape-duplicates').append(group);
+ }
+}
 async function review(){const data=await post('/api/scrape/check',{tokens:pending.map(r=>r.token)});if(data.coverage.complete&&data.results.every(r=>!r.matches.length)){checks=new Map(data.results.map(r=>[r.token,r]));confirmations={};await folders();}else renderReview(data);}
 el('scrape-button').onclick=()=>{step('input');dialog.showModal();el('scrape-download').click();};
 dialog.addEventListener('cancel',event=>{if(busy)event.preventDefault();});
@@ -30,6 +69,6 @@ el('scrape-close').onclick=()=>dialog.close();
 discardButton.onclick=()=>{if(busy||!pending.length)return;confirmAction('丢弃待处理图片','只移除当前队列中的临时图片，不影响图库。',async()=>{await post('/api/scrape/discard',{tokens:pending.map(row=>row.token)});pending=[];window.refreshScrapeBadge?.();renderPending();step('input');el('scrape-progress').textContent='已丢弃当前待处理图片。';});};
 dialog.addEventListener('close',()=>{pending=[];checks.clear();});
 el('scrape-download').onclick=async()=>{if(busy)return;setBusy(true);el('scrape-results').replaceChildren();try{pending=(await api('/api/scrape/pending')).items;renderPending();if(pending.length){await review();el('scrape-progress').textContent=`待处理 ${pending.length} 张图片`;}else{step('input');el('scrape-progress').textContent='暂无待处理图片，请先使用浏览器扩展发送。';}}catch(e){el('scrape-progress').textContent=e.message;}finally{setBusy(false);}};
-el('scrape-review-confirm').onclick=async()=>{if(busy)return;const skipped=[];for(const group of el('scrape-duplicates').children){const choice=group.querySelector('select');if(choice&&!choice.value){el('scrape-progress').textContent='请为每张重复图片选择保留或跳过。';return;}if(choice?.value==='skip')skipped.push(group.dataset.token);}setBusy(true);try{if(skipped.length){await post('/api/scrape/discard',{tokens:skipped});pending=pending.filter(r=>!skipped.includes(r.token));}if(!pending.length){step('input');el('scrape-progress').textContent='已跳过全部下载，没有新增图片。';return;}const data=await post('/api/scrape/check',{tokens:pending.map(r=>r.token)});if(data.results.some(r=>r.matches.some(m=>!(checks.get(r.token)?.matches||[]).some(old=>matchKey(old)===matchKey(m))))){renderReview(data);el('scrape-progress').textContent='图库出现新的重复候选，请重新确认。';return;}confirmations=Object.fromEntries(data.results.map(r=>[r.token,r.signature]));await folders();el('scrape-progress').textContent='已确认，请选择保存目录。';}catch(e){el('scrape-progress').textContent=e.message;}finally{setBusy(false);}};
+el('scrape-review-confirm').onclick=async()=>{if(busy)return;const skipped=[];for(const group of el('scrape-duplicates').children){const choice=group.dataset.choice;if(choice!==undefined&&!choice){el('scrape-progress').textContent='请为每张重复图片选择保留或丢弃。';return;}if(choice==='skip')skipped.push(group.dataset.token);}setBusy(true);try{if(skipped.length){await post('/api/scrape/discard',{tokens:skipped});pending=pending.filter(r=>!skipped.includes(r.token));}if(!pending.length){step('input');el('scrape-progress').textContent='已跳过全部下载，没有新增图片。';return;}const data=await post('/api/scrape/check',{tokens:pending.map(r=>r.token)});if(data.results.some(r=>r.matches.some(m=>!(checks.get(r.token)?.matches||[]).some(old=>matchKey(old)===matchKey(m))))){renderReview(data);el('scrape-progress').textContent='图库出现新的重复候选，请重新确认。';return;}confirmations=Object.fromEntries(data.results.map(r=>[r.token,r.signature]));await folders();el('scrape-progress').textContent='已确认，请选择保存目录。';}catch(e){el('scrape-progress').textContent=e.message;}finally{setBusy(false);}};
 el('scrape-save').onclick=async()=>{if(busy)return;setBusy(true);let saved=0;const failed=[];try{const data={results:[]};const groups=new Map();for(const row of pending){const folder=destinations.get(row.token)||'';if(!groups.has(folder))groups.set(folder,[]);groups.get(folder).push(row.token);}for(const [folder,tokens] of groups){try{const batch=await post('/api/scrape/save-batch',{tokens,folder,confirmations});data.results.push(...batch.results);}catch(e){data.results.push(...tokens.map(token=>({token,error:e.message})));}}const outcomes=new Map(data.results.map(result=>[result.token,result]));let needsReview=false;for(const row of pending){const outcome=outcomes.get(row.token);if(outcome?.item){saved++;result(`已入库：${outcome.item.path}`);}else{failed.push(row);needsReview ||=!!outcome?.needs_confirmation;result(`保存失败：${row.name} — ${outcome?.error||'未返回保存结果，请重试'}`);}}pending=failed;if(saved){sort='date';el('sort').value='date';setBrowseMode('normal');}if(needsReview)await review();else await folders();el('scrape-progress').textContent=pending.length?`已保存 ${saved} 张，另有 ${pending.length} 张未保存，请查看提示。`:`已保存 ${saved} 张，全部加入图库。`;}catch(e){el('scrape-progress').textContent=e.message;}finally{setBusy(false);el('scrape-save').disabled=!pending.length;}};
 })();

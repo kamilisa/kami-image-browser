@@ -1,4 +1,26 @@
 const $ = id => document.getElementById(id);
+// Tag colors v1: keep palette order and name hashing stable across releases.
+const tagColorPaletteV1=Object.freeze([
+ ['#e8efff','#24489a','#23365b','#bfd2ff'],
+ ['#e3f3ff','#155580','#193b50','#b4e0ff'],
+ ['#dff5f7','#155e68','#173e44','#a8e8ee'],
+ ['#e1f5ed','#175d45','#1c3c31','#ace5cc'],
+ ['#eef5dc','#465d1b','#333e20','#d5e8a7'],
+ ['#fff5d6','#755315','#47391b','#ffe1a0'],
+ ['#ffecd9','#884515','#4b3020','#ffd0a6'],
+ ['#ffe7e4','#91382d','#4b2929','#ffc4ba'],
+ ['#fce5ef','#8c335b','#46283b','#ffc1dc'],
+ ['#f4e7fc','#713894','#3d2c50','#e4c4ff'],
+ ['#ece9ff','#51409b','#312e52','#d1c8ff'],
+ ['#e6eef5','#3b536d','#293642','#c2d7ea']
+].map(Object.freeze));
+const tagColorCache=new Map();
+function colorTag(element,name){
+ const key=name.trim().normalize('NFC');
+ let colors=tagColorCache.get(key);
+ if(!colors){let hash=2166136261;for(const character of key){hash=Math.imul(hash^character.codePointAt(0),16777619)>>>0;}colors=tagColorPaletteV1[hash%tagColorPaletteV1.length];tagColorCache.set(key,colors);}
+ for(const [index,property] of ['--tag-bg-light','--tag-fg-light','--tag-bg-dark','--tag-fg-dark'].entries())element.style.setProperty(property,colors[index]);
+}
 let offset=0, query='', loading=false, generation=0, timer, wasRunning=false, browseMode='random', sort='date', randomIds=new Set();
 let account;
 const cardCaptions=new Map();
@@ -11,9 +33,9 @@ let selectedPhoto;
 const tagPanel=document.createElement('section');tagPanel.id='tag-panel';tagPanel.innerHTML='<div id="photo-tags" class="tag-list"></div><form id="tag-form"><label class="sr-only" for="tag-input">添加标签</label><input id="tag-input" maxlength="40" placeholder="添加标签，按 Enter 确认" required><button>＋ 添加</button></form><p id="tag-message" role="status"></p>';$('viewer').querySelector('.viewer-foot').after(tagPanel);
 const tagEditor=document.createElement('div');tagEditor.id='tag-editor';$('tag-form').before(tagEditor);tagEditor.append($('tag-form'));
 const commonTags=document.createElement('div');commonTags.id='common-tags';commonTags.setAttribute('aria-label','常用标签');tagEditor.append(commonTags);
-function renderPopularTags(row,values=row.popular||[]){row.popular=values;commonTags.replaceChildren();const label=document.createElement('span');label.textContent='常用标签';commonTags.append(label);if(!values.length){const empty=document.createElement('small');empty.textContent='暂无标签';commonTags.append(empty);}for(const item of values){const button=document.createElement('button');button.type='button';button.className='tag-pill';button.textContent=item.tag;button.title=item.count+' 张图片使用';button.disabled=tagBusy||(row.tags||[]).includes(item.tag);button.onclick=()=>editTag(row,item.tag,'add',false);commonTags.append(button);}}
-function pill(text){const chip=document.createElement('span');chip.className='tag-pill';chip.textContent=text;return chip;}
-function renderCardTags(cap,row){cap.replaceChildren();if(row.tags?.length){cap.classList.add('tag-list');for(const tag of row.tags){const chip=document.createElement('button');chip.type='button';chip.className='tag-pill tag-search';chip.textContent=tag;chip.setAttribute('aria-label','搜索标签 '+tag);chip.onclick=event=>{event.stopPropagation();searchType.value='tags';$('search').placeholder='标签用逗号分隔，同时匹配…';setBrowseMode('normal',tag);window.scrollTo({top:0,behavior:'smooth'});};cap.append(chip);}}else{cap.classList.remove('tag-list');const detail=document.createElement('small');detail.textContent=`${row.width} × ${row.height}`;cap.append(detail);}}
+function renderPopularTags(row,values=row.popular||[]){row.popular=values;commonTags.replaceChildren();const label=document.createElement('span');label.textContent='常用标签';commonTags.append(label);if(!values.length){const empty=document.createElement('small');empty.textContent='暂无标签';commonTags.append(empty);}for(const item of values){const button=document.createElement('button');button.type='button';button.className='tag-pill';button.textContent=item.tag;colorTag(button,item.tag);button.dataset.added=String((row.tags||[]).includes(item.tag));button.title=item.count+' 张图片使用';button.disabled=tagBusy||(row.tags||[]).includes(item.tag);button.onclick=()=>editTag(row,item.tag,'add',false);commonTags.append(button);}}
+function pill(text){const chip=document.createElement('span');chip.className='tag-pill';chip.textContent=text;colorTag(chip,text);return chip;}
+function renderCardTags(cap,row){cap.replaceChildren();if(row.tags?.length){cap.classList.add('tag-list');for(const tag of row.tags){const chip=document.createElement('button');chip.type='button';chip.className='tag-pill tag-search';chip.textContent=tag;colorTag(chip,tag);chip.setAttribute('aria-label','搜索标签 '+tag);chip.onclick=event=>{event.stopPropagation();searchType.value='tags';$('search').placeholder='标签用逗号分隔，同时匹配…';setBrowseMode('normal',tag);window.scrollTo({top:0,behavior:'smooth'});};cap.append(chip);}}else{cap.classList.remove('tag-list');const detail=document.createElement('small');detail.textContent=`${row.width} × ${row.height}`;cap.append(detail);}}
 function syncCardTags(row){const caption=cardCaptions.get(row.id);if(caption)renderCardTags(caption,row);window.virtualGallery?.update(row);}
 let tagReadGeneration=0;
 function showTags(row){if(selectedPhoto!==row)return;renderPopularTags(row);$('photo-tags').replaceChildren();for(const tag of row.tags||[]){const chip=pill(tag);const remove=document.createElement('button');remove.type='button';remove.textContent='×';remove.setAttribute('aria-label','移除标签 '+tag);remove.onclick=()=>editTag(row,tag,'remove');chip.append(remove);$('photo-tags').append(chip);}syncCardTags(row);}

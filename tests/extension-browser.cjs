@@ -16,7 +16,7 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
  if(new URL(page.url()).pathname==='/login'){
  await page.locator('[name=username]').fill('admin');await page.locator('[name=password]').fill('admin');await page.locator('form button').click();}
  await page.locator('#warning-confirm').click();
- await page.locator('#settings-tab-extension').click();await page.locator('#extension-pair').click();
+ await page.locator('#settings-tab-extension').click();await page.locator('#extension-name').fill('浏览器扩展回归设备');await page.locator('#extension-pair').click();
  await page.waitForFunction(()=>document.querySelector('#extension-token').value.length>20);
  const token=await page.locator('#extension-token').inputValue();
  const waiting=page.waitForEvent('download');await page.locator('a[href="/api/extension/package"]').click();assert((await waiting).suggestedFilename().endsWith('.zip'));
@@ -33,7 +33,7 @@ const assert=require('node:assert/strict'),http=require('node:http'),fs=require(
  assert(await page.locator('#preview-source').isVisible());assert.equal(await page.locator('#preview-source').getAttribute('href'),'http://127.0.0.1:16545/');await page.locator('#close').click();
  // Send the same image again and require explicit duplicate handling.
  await options.evaluate(async()=>{const module=await import('./background.js');await module.saveImage({menuItemId:'save-gallery',srcUrl:'http://127.0.0.1:16545/picture.jpg',pageUrl:'http://127.0.0.1:16545/'},{});});
- await page.locator('#scrape-button').click();await page.locator('#scrape-duplicates select').first().selectOption('skip');await page.locator('#scrape-review-confirm').click();
+ await page.locator('#scrape-button').click();await page.locator('#scrape-duplicates button[data-choice=skip]').first().click();await page.locator('#scrape-review-confirm').click();
  assert.deepEqual(errors,[]);
  const rules=await worker.evaluate(()=>chrome.declarativeNetRequest.getDynamicRules());assert.equal(rules.length,1);
  console.log('PASS loaded extension, package download, pairing, browser image fetch, NAS upload, queue, save, duplicate skip, referrer rule');

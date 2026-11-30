@@ -1,4 +1,5 @@
 import {originalImage,pageSource} from './extract.js';
+import {imageFromPageBlob} from './blob.js';
 chrome.runtime.onInstalled.addListener(async()=>{
  await chrome.contextMenus.removeAll();
  chrome.contextMenus.create({id:'save-gallery',title:'保存至掌中世界',contexts:['image']});
@@ -18,6 +19,10 @@ export async function saveImage(info,tab){
  if(!endpoint||!token){await chrome.runtime.openOptionsPage();throw new Error('请先配置 NAS 地址和配对令牌');}
  await chrome.action.setBadgeText({text:'…'});
  const page=pageSource(info.pageUrl||tab?.url||'');
+ let image;
+ if(new URL(info.srcUrl).protocol==='blob:'){
+  image=await imageFromPageBlob(info,tab);
+ }else{
  let url=originalImage(info.srcUrl);
  if(new URL(info.srcUrl).hostname.endsWith('.pximg.net')){
  const artwork=new URL(info.srcUrl).pathname.match(/\/(\d+)_p(\d+)/);
@@ -34,7 +39,9 @@ export async function saveImage(info,tab){
  if(Number(response.headers.get('content-length'))>32*1024*1024)throw new Error('图片超过 32 MB');
  const reader=response.body.getReader(),chunks=[];let size=0;
  while(true){const {done,value}=await reader.read();if(done)break;size+=value.length;if(size>32*1024*1024){await reader.cancel();throw new Error('图片超过 32 MB');}chunks.push(value);}
- const form=new FormData();form.append('image',new Blob(chunks,{type:response.headers.get('content-type')||'application/octet-stream'}),new URL(url).pathname.split('/').pop()||'image');form.append('source',page);form.append('page_url',page);
+ image={blob:new Blob(chunks,{type:response.headers.get('content-type')||'application/octet-stream'}),name:new URL(url).pathname.split('/').pop()||'image'};
+ }
+ const form=new FormData();form.append('image',image.blob,image.name);form.append('source',page);form.append('page_url',page);
  const uploaded=await fetch(endpoint+'/api/extension/upload',{method:'POST',credentials:'omit',redirect:'error',headers:{Authorization:'Bearer '+token},body:form,signal:AbortSignal.timeout(120000)});
  const data=await uploaded.json().catch(()=>({}));
  if(!uploaded.ok)throw new Error(data.error||'NAS 上传失败 HTTP '+uploaded.status);

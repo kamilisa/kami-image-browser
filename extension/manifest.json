@@ -1,12 +1,13 @@
 {
   "manifest_version": 3,
   "name": "掌中世界刮削助手",
-  "version": "1.0.2",
+  "version": "1.1.0",
   "description": "右键图片发送到掌中世界查重入库",
   "permissions": [
     "contextMenus",
     "storage",
     "activeTab",
+    "scripting",
     "notifications",
     "declarativeNetRequestWithHostAccess"
   ],

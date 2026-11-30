@@ -224,7 +224,19 @@ def install_scraper(app, state):
             except (OSError,ValueError):
                 abort(404)
 
-    def save_batch(tokens, folder, confirmations):
+    def selected_tags(data, tokens):
+        values = data.get('tags', {})
+        if not isinstance(values, dict) or any(token not in tokens for token in values):
+            raise ValueError('无效图片标签')
+        cleaned = {}
+        for token, tags in values.items():
+            if (not isinstance(tags, list) or len(tags) > 20
+                    or any(not isinstance(tag, str) or not 1 <= len(tag.strip()) <= 40 for tag in tags)):
+                raise ValueError('每张图片最多 20 个标签，每个标签需为 1–40 个字符')
+            cleaned[token] = list(dict.fromkeys(tag.strip() for tag in tags))
+        return cleaned
+
+    def save_batch(tokens, folder, confirmations, tags):
         with guard, state['lock']:
             cleanup()
             if state['status']['running']:
@@ -297,13 +309,38 @@ def install_scraper(app, state):
                     results.append(dict(token=token, error=error, status=409))
             if created:
                 temp = state['INDEX'].with_suffix('.import.tmp')
+                tag_con = None
+                index_replaced = False
+                previous_index = None
                 try:
+                    previous_index = state['INDEX'].read_bytes() if state['INDEX'].exists() else None
+                    tag_con = sqlite3.connect(state['TAG_DB'], timeout=15)
+                    tag_con.execute('BEGIN IMMEDIATE')
+                    for result in results:
+                        if 'item' in result:
+                            identity = result['item']['id']
+                            for tag in tags.get(result['token'], []):
+                                tag_con.execute('INSERT OR IGNORE INTO tags(image_id,tag,tag_key) VALUES(?,?,?)',
+                                                (identity, tag, tag.casefold()))
                     temp.write_text(json.dumps(list(updated.values()), ensure_ascii=False), encoding='utf-8')
                     temp.replace(state['INDEX'])
-                except OSError:
+                    index_replaced = True
+                    tag_con.commit()
+                except (OSError, sqlite3.Error):
+                    if tag_con is not None:
+                        tag_con.rollback()
                     failed = rollback([path for _, path in created])
+                    if index_replaced:
+                        try:
+                            if previous_index is None:
+                                state['INDEX'].unlink(missing_ok=True)
+                            else:
+                                temp.write_bytes(previous_index)
+                                temp.replace(state['INDEX'])
+                        except OSError:
+                            failed = True
                     rollback([temp])
-                    error = '索引写入失败，本批未提交，请检查 /data 空间及权限后重试'
+                    error = '索引或标签写入失败，本批未提交，请检查 /data 空间及权限后重试'
                     if failed:
                         error += '；部分文件无法回滚，请检查图片目录后重新扫描'
                     for result in results:
@@ -340,6 +377,9 @@ def install_scraper(app, state):
                         except sqlite3.Error:
                             logging.exception('Could not persist duplicate keep decision')
                     dedup.schedule()
+                finally:
+                    if tag_con is not None:
+                        tag_con.close()
             return results, None, 200
 
     @app.post('/api/scrape/save-batch')
@@ -353,7 +393,11 @@ def install_scraper(app, state):
         confirmations = data.get('confirmations', {})
         if not isinstance(confirmations,dict):
             return jsonify(error='无效确认结果'),400
-        results, error, status = save_batch(tokens, folder, confirmations)
+        try:
+            tags = selected_tags(data, tokens)
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        results, error, status = save_batch(tokens, folder, confirmations, tags)
         if error:
             return jsonify(error=error), status
         return jsonify(results=results)
@@ -367,7 +411,11 @@ def install_scraper(app, state):
         confirmations = data.get('confirmations', {})
         if not isinstance(confirmations,dict):
             return jsonify(error='无效确认结果'),400
-        results, error, status = save_batch([token], folder, confirmations)
+        try:
+            tags = selected_tags(data, [token])
+        except ValueError as error:
+            return jsonify(error=str(error)), 400
+        results, error, status = save_batch([token], folder, confirmations, tags)
         if error:
             return jsonify(error=error), status
         result = results[0]

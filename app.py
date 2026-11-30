@@ -60,6 +60,12 @@ def popular_tags(con):
         GROUP BY tag ORDER BY uses DESC, tag LIMIT 8
     ''', (identities,))]
 
+@app.get('/api/tags/popular')
+def list_popular_tags():
+    with closing(sqlite3.connect(TAG_DB, timeout=15)) as con:
+        return jsonify(items=popular_tags(con))
+
+
 @app.route('/api/image/<identity>/tags',methods=['GET','POST'])
 def image_tags(identity):
     with lock:

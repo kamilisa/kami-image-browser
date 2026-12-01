@@ -157,6 +157,18 @@ def safe_path(relative):
     return resolved
 
 
+def valid_history_folder(path):
+    if path and (path.startswith('/') or '\\' in path or any(part in ('', '.', '..') for part in path.split('/'))):
+        return False
+    try:
+        return safe_path(path).is_dir()
+    except (OSError, ValueError):
+        return False
+
+
+app.extensions['valid_history_folder'] = valid_history_folder
+
+
 def scan(mode="incremental"):
     global items, index_needs_cleanup
     scan_workers = app.extensions['scan_workers']()['effective_workers']
@@ -316,6 +328,7 @@ def list_images():
     random_mode = request.path.endswith('/random') or (request.path.endswith('/folders') and sort == 'random')
     excluded = set()
     folders = None
+    exact_folders = False
     excluded_folders = []
     if request.path.endswith('/folders'):
         payload = request.get_json()
@@ -323,6 +336,9 @@ def list_images():
         if not isinstance(folders, list) or not folders or not all(isinstance(f, str) for f in folders):
             abort(400)
         excluded_folders = payload.get('excluded_folders', [])
+        exact_folders = payload.get('exact_folders', False)
+        if type(exact_folders) is not bool:
+            abort(400)
         if not isinstance(excluded_folders, list) or not all(isinstance(f, str) for f in excluded_folders):
             abort(400)
         for folder in folders + excluded_folders:
@@ -342,7 +358,7 @@ def list_images():
     def natural(value):
         return tuple((1, int(part)) if part.isdecimal() else (0, part) for part in re.split(r'(\d+)', value.casefold()))
     key = (lambda row: row.get('scanned_at', 0)) if ordering == 'date' else (lambda row: row.get('size', 0)) if ordering == 'size' else (lambda row: (natural(row['name']), row['path'].casefold(), row['path']))
-    filtered = bool(excluded_folders) or matching_ids is not None or (query and not tag_search) or (folders is not None and '' not in folders)
+    filtered = bool(excluded_folders) or exact_folders or matching_ids is not None or (query and not tag_search) or (folders is not None and '' not in folders)
     with lock:
         snapshot = items
         if list_cache_source is not snapshot:
@@ -367,7 +383,10 @@ def list_images():
         rows = cached if cached is not None else base
     if query and not tag_search:
         rows = [row for row in rows if query in row['path'].casefold()]
-    if folders is not None and '' not in folders:
+    if folders is not None and exact_folders:
+        selected = set(folders)
+        rows = [row for row in rows if row['path'].rpartition('/')[0] in selected]
+    elif folders is not None and '' not in folders:
         prefixes = tuple(folder.rstrip('/') + '/' for folder in folders)
         rows = [row for row in rows if row['path'].startswith(prefixes)]
     if excluded_folders:
@@ -395,7 +414,7 @@ def list_images():
         return jsonify(item=with_tags([rows[position]])[0] if 0 <= position < total else None)
     if random_mode:
         import random
-        if excluded and not excluded_folders and matching_ids is None and (not query or tag_search) and (folders is None or '' in folders):
+        if excluded and not exact_folders and not excluded_folders and matching_ids is None and (not query or tag_search) and (folders is None or '' in folders):
             # For an unfiltered catalog, count exclusions via hash lookup rather
             # than rebuilding a library-sized list on every 50-image page.
             remaining = total - sum(identity in snapshot for identity in excluded)

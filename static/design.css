@@ -1,4 +1,10 @@
 /* Gallery visual system: cool neutral surfaces, blue accents, compact controls. */
+#frequent-folders{padding:12px 0;margin-bottom:10px}
+#frequent-folders h3{font-size:13px;margin:0 0 8px}
+.frequent-folder-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+:root .frequent-folder-list button{min-width:0;text-align:left;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:8px 10px;background:var(--soft);color:var(--ink);border:1px solid var(--line);font-size:12px}
+:root .frequent-folder-list button:hover{border-color:var(--accent);color:var(--accent)}
+.frequent-folder-list small{grid-column:1/-1;color:var(--muted);font-size:12px}
 :root header::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;pointer-events:none;background:linear-gradient(90deg,#ff9800 0 16.6667%,#ef4652 16.6667% 33.3333%,#e84a8c 33.3333% 50%,#299cb3 50% 66.6667%,#54c3ce 66.6667% 83.3333%,#9bc66d 83.3333% 100%) 0 0/480px 3px repeat-x;animation:gallery-ribbon-flow 20s linear infinite}
 @keyframes gallery-ribbon-flow{to{background-position:480px 0}}
 @media(prefers-reduced-motion:reduce){:root header::before{animation:none}}

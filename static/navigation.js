@@ -9,7 +9,7 @@ document.addEventListener('keydown',async event=>{
  const row=selectedPhoto;
  try{
  const args=new URLSearchParams({sort:'name',q:query,search_type:document.getElementById('search-type').value,adjacent:row.id,direction:event.key==='ArrowLeft'?'previous':'next'});
- const data=browseMode==='folders'?await post('/api/images/folders?'+args,{folders:selectedFolders,excluded_folders:excludedFolders}):await api('/api/images?'+args);
+ const data=browseMode==='folders'?await post('/api/images/folders?'+args,{folders:selectedFolders,excluded_folders:excludedFolders,exact_folders:folderSelectionExact}):await api('/api/images?'+args);
  if(!viewer.open||selectedPhoto!==row)return;
  if(!data.item){document.getElementById('preview-message').textContent=event.key==='ArrowLeft'?'已是名称顺序中的第一张':'已是名称顺序中的最后一张';return;}
  await leaveFullscreen();if(!viewer.open||selectedPhoto!==row)return;preview(data.item);

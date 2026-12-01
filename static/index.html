@@ -20,7 +20,7 @@
 <dialog id="default-warning" class="settings"><h2>请修改默认管理员密码</h2><p>当前管理员账号仍使用默认密码，建议立即修改。</p><p id="warning-note"></p><button id="warning-confirm">我知道了</button></dialog>
 <dialog id="trash-view" class="trash-page"><div class="viewer-head"><h2>回收站</h2><button id="trash-close" aria-label="关闭回收站">✕</button></div><p>删除的图片保留在这里。恢复后重新扫描即可回到图库；永久删除无法撤销。</p><p id="trash-message" role="status"></p><div id="trash-items"></div></dialog>
 <dialog id="confirm-delete" class="settings"><h2 id="confirm-title"></h2><p id="confirm-text"></p><div class="actions"><button id="confirm-cancel" class="secondary">取消</button><button id="confirm-yes" class="danger">确认</button></div><p id="confirm-error" role="alert"></p></dialog>
-<dialog id="folder-dialog" class="settings"><h2>选择图片目录</h2><p>点击箭头展开或收起。复选框依次切换：未选 → 勾选包含 → 横杠排除。包含及排除均作用于全部子目录，排除优先。数字为原始图片数量。</p><div id="folder-tree"></div><p id="folder-error" role="status"></p><div class="actions"><button id="folder-cancel" class="secondary">取消</button><button id="folder-confirm">确定</button></div></dialog>
+<dialog id="folder-dialog" class="settings"><h2>选择图片目录</h2><p>勾选或取消父目录会同步所有子目录。横杠仅表示部分选中，点击半选父目录可全选。点击箭头展开或收起，数字为图片数量。</p><div id="folder-tree"></div><p id="folder-error" role="status"></p><div class="actions"><button id="folder-cancel" class="secondary">取消</button><button id="folder-confirm">确定</button></div></dialog>
 <script src="/static/app.js"></script>
 <script src="/static/zoom.js"></script>
 <script src="/static/image-search.js" defer></script>

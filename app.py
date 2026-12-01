@@ -347,7 +347,8 @@ def list_images():
         snapshot = items
         if list_cache_source is not snapshot:
             list_cache_source = snapshot
-            list_cache = {'random': tuple(snapshot.values())}
+            list_cache = {'random': tuple(snapshot.values()), 'revision': uuid.uuid4().hex}
+        revision = list_cache['revision']
         cached = list_cache.get(ordering)
         base = list_cache['random']
     # Expensive filtering/sorting stays outside the shared catalog lock.
@@ -401,11 +402,17 @@ def list_images():
             if remaining > total // 4 and remaining >= 50:
                 chosen = set()
                 selected = []
-                while len(selected) < 50:
+                attempts = 0
+                # Never let unlucky rejection sampling monopolize a worker.
+                while len(selected) < 50 and attempts < 1000:
+                    attempts += 1
                     row = rows[random.randrange(total)]
                     if row['id'] not in excluded and row['id'] not in chosen:
                         chosen.add(row['id'])
                         selected.append(row)
+                if len(selected) < 50:
+                    available = [row for row in rows if row['id'] not in excluded and row['id'] not in chosen]
+                    selected.extend(random.sample(available, min(50-len(selected), len(available))))
             else:
                 available = [row for row in rows if row['id'] not in excluded]
                 selected = random.sample(available, min(50, remaining))
@@ -414,8 +421,8 @@ def list_images():
                 rows = [row for row in rows if row['id'] not in excluded]
             remaining = len(rows)
             selected = random.sample(rows, min(50, remaining))
-        return jsonify(items=with_tags(selected), total=total, remaining=remaining-len(selected))
-    return jsonify(items=with_tags(rows[offset:offset + limit]), total=len(rows))
+        return jsonify(items=with_tags(selected), total=total, remaining=remaining-len(selected), revision=revision)
+    return jsonify(items=with_tags(rows[offset:offset + limit]), total=len(rows), revision=revision)
 
 
 @app.get('/api/folders')

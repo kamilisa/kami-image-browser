@@ -3,7 +3,7 @@
  const gallery=document.getElementById('gallery');
  gallery.classList.add('name-layout');
  let entries=[],byId=new Map(),columns=[],heights=[],mounted=new Map();
- let width=0,count=0,gap=0,frame=0,lastWidth=-1;
+ let width=0,count=0,gap=0,frame=0,lastWidth=-1,layoutOrigin=null;
  const measureBox=document.createElement('div');
  measureBox.className='gallery virtual-measure';
  measureBox.setAttribute('aria-hidden','true');measureBox.inert=true;
@@ -36,7 +36,9 @@
  }
  function height(){gallery.style.height=Math.max(0,...heights)+'px';}
  function anchor(){
-  const top=-gallery.getBoundingClientRect().top;
+  // Responsive toolbar/header reflow may already have changed the gallery's
+  // document position before ResizeObserver runs. Use the last layout origin.
+  const top=scrollY-(layoutOrigin??(gallery.getBoundingClientRect().top+scrollY));
   const visible=[...mounted.keys()].map(id=>byId.get(id)).filter(e=>e&&e.top+e.height>top&&e.top<top+innerHeight);
   visible.sort((a,b)=>a.top-b.top||a.left-b.left);
   return top>0&&visible.length?{entry:visible[0],offset:visible[0].top-top}:null;
@@ -47,7 +49,7 @@
  function rebuild(){
   const saved=anchor();geometry();
   columns=Array.from({length:count},()=>[]);heights=Array(count).fill(0);
-  measure(entries);entries.forEach(position);height();restore(saved);render();
+  measure(entries);entries.forEach(position);height();restore(saved);layoutOrigin=gallery.getBoundingClientRect().top+scrollY;render();
  }
  function render(){
   if(!count)return;
@@ -85,7 +87,7 @@
  window.virtualGallery={
   reset(){
    entries=[];byId.clear();mounted.clear();cardCaptions.clear();gallery.replaceChildren();
-   geometry();columns=Array.from({length:count},()=>[]);heights=Array(count).fill(0);height();
+   geometry();columns=Array.from({length:count},()=>[]);heights=Array(count).fill(0);height();layoutOrigin=gallery.getBoundingClientRect().top+scrollY;
   },
   append(rows){
    if(!count)geometry();
@@ -95,7 +97,7 @@
     const entry={row,index:entries.length};entries.push(entry);byId.set(row.id,entry);added.push(entry);
    }
    measure(added);added.forEach(entry=>position(entry,entry.index));height();render();
-   window.galleryAutoLoad?.check();
+   return added.length;
   },
   update(row){
    const entry=byId.get(row.id);if(!entry)return;
@@ -106,7 +108,7 @@
    measure([entry]);
    if(entry.height===oldHeight&&entry.space===oldSpace)return;
    columns=Array.from({length:count},()=>[]);heights=Array(count).fill(0);
-   entries.forEach(position);height();restore(saved);render();
+   entries.forEach(position);height();restore(saved);layoutOrigin=gallery.getBoundingClientRect().top+scrollY;render();
   }
  };
  addEventListener('scroll',schedule,{passive:true});

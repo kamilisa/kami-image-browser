@@ -1,8 +1,8 @@
-﻿const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'F:/Docker/Setup/browser-check/node_modules/playwright');
+﻿const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');
 const assert=require('node:assert/strict');
 const base=process.env.GALLERY_TEST_URL||'http://127.0.0.1:16544';
 (async()=>{
- const browser=await chromium.launch({channel:'chrome',headless:true});
+ const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge',headless:true});
  try{
   const page=await browser.newPage({viewport:{width:1280,height:900},reducedMotion:'reduce'});
   const errors=[];page.on('pageerror',e=>errors.push(e.message));

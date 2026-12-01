@@ -169,6 +169,9 @@
 @media(max-width:600px){#tag-editor{grid-template-columns:minmax(0,1fr);gap:8px}#common-tags{max-height:66px}}
 #scrape-button{position:relative;overflow:visible}
 #scrape-badge{position:absolute;top:-8px;left:-9px;min-width:20px;height:20px;padding:0 5px;box-sizing:border-box;display:grid;place-items:center;border-radius:999px;background:#df4770;color:#fff;border:2px solid var(--surface);font-size:11px;font-weight:700;line-height:1;pointer-events:none;box-shadow:0 2px 5px #0002}
+/* Exclude the footer/load-more sentinel too, or native anchoring follows it
+   after appends and repeatedly retriggers infinite loading. */
+:root main{overflow-anchor:none}
 .gallery.name-layout{overflow-anchor:none}
 .virtual-measure{position:fixed;left:-100000px;top:0;visibility:hidden;pointer-events:none;contain:layout style paint;width:1px;height:1px;overflow:hidden}
 .virtual-measure .card{position:absolute;top:0;left:0}

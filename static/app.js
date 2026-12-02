@@ -105,7 +105,16 @@ trashButton.onclick=async()=>{try{await loadTrash();$('trash-view').showModal();
 $('trash-close').onclick=()=>$('trash-view').close();
 function fullscreenStyle(enabled){$('viewer').classList.toggle('immersive',enabled);$('fullscreen').textContent=enabled?'⛶ 退出全屏':'⛶ 全屏';$('fullscreen').setAttribute('aria-label',enabled?'退出全屏':'全屏预览');window.galleryZoom?.(enabled,selectedPhoto);}
 async function leaveFullscreen(){if(document.fullscreenElement)await document.exitFullscreen();fullscreenStyle(false);}
-$('fullscreen').onclick=async()=>{if($('viewer').classList.contains('immersive')){await leaveFullscreen();return;}fullscreenStyle(true);try{if($('viewer').requestFullscreen)await $('viewer').requestFullscreen();}catch(e){/* Keep viewport-sized fallback when native fullscreen is unavailable. */}};
+$('fullscreen').onclick=async()=>{
+ if($('viewer').classList.contains('immersive')){await leaveFullscreen();return;}
+ fullscreenStyle(true);
+ try{
+  // Dialog elements cannot request native fullscreen; use the document root
+  // while the modal viewer stays above the page in the browser's top layer.
+  if(!document.documentElement.requestFullscreen)throw new Error('Fullscreen unavailable');
+  await document.documentElement.requestFullscreen({navigationUI:'hide'});
+ }catch(e){if($('viewer').open&&$('viewer').classList.contains('immersive'))$('preview-message').textContent='浏览器未允许原生全屏，已使用页面内全屏；电脑端可按 F11 隐藏浏览器工具栏。';}
+};
 $('large').addEventListener('click',event=>{if(!$('viewer').classList.contains('immersive')){event.stopPropagation();$('fullscreen').click();}});
 document.addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement)fullscreenStyle(false);});
 $('viewer').addEventListener('cancel',event=>{if($('viewer').classList.contains('immersive')){event.preventDefault();leaveFullscreen();}});

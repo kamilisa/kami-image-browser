@@ -123,6 +123,10 @@
 :root .danger,:root #viewer:not(.immersive) .danger{color:#b63a4b;background:#fff0f2;border:1px solid #f0cbd1}
 :root[data-theme=dark] .danger,:root[data-theme=dark] #viewer:not(.immersive) .danger{background:#422b35;color:#ffadb8;border-color:#65404e}
 :root .danger:hover{filter:brightness(.95)}
+#local-drop-overlay{position:fixed;inset:16px;margin:0;width:auto;height:auto;box-sizing:border-box;border:3px dashed var(--accent);border-radius:20px;background:var(--surface);color:var(--ink);opacity:.95;pointer-events:none;font-size:clamp(20px,4vw,36px);text-align:center;padding:24px}
+#local-drop-overlay:popover-open{display:flex;align-items:center;justify-content:center}
+#local-drop-notice{position:fixed;inset:auto 16px 16px auto;margin:0;box-sizing:border-box;width:min(420px,calc(100vw - 32px));max-height:45dvh;overflow:auto;padding:16px;border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);box-shadow:0 8px 32px #0003;overflow-wrap:anywhere}
+#local-drop-notice p{margin:0 0 12px}#local-drop-notice ul{margin:0 0 12px;padding-left:20px;font-size:13px}#local-drop-notice ul:empty{display:none}
 :root #viewer.immersive{background:rgba(5,8,14,.98);color:#eee;border:0}
 :root #viewer.immersive button,:root #viewer.immersive .download-button{background:#202735d9;color:#eef2fc;border:1px solid #ffffff26}
 :root #viewer.immersive .viewer-foot,:root #viewer.immersive #preview-folder{color:#ddd}

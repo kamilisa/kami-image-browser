@@ -13,6 +13,7 @@ from urllib.parse import urlsplit
 from flask import request, jsonify, g, abort, send_file
 from duplicates import similarity
 from PIL import Image
+from werkzeug.exceptions import RequestEntityTooLarge
 
 MAX_BYTES = 32 * 1024 * 1024
 FORMATS = {'JPEG': '.jpg', 'PNG': '.png', 'WEBP': '.webp', 'GIF': '.gif', 'BMP': '.bmp', 'TIFF': '.tif'}
@@ -85,6 +86,7 @@ def install_scraper(app, state):
             return jsonify(items=[dict(token=token, name=row['name'], width=row['width'], height=row['height'])
                                   for token, row in pending.items() if row['owner'] == g.user['username']])
 
+    @app.post('/api/scrape/upload')
     @app.post('/api/extension/upload')
     def fetch_image():
         request.max_content_length = MAX_BYTES + 65536
@@ -97,9 +99,10 @@ def install_scraper(app, state):
                 cleanup()
                 if len(pending) >= 100 or sum(r['owner'] == g.user['username'] for r in pending.values()) >= 20:
                     raise ValueError('待保存图片已达上限，请先保存或取消')
-            upload = request.files.get('image')
-            if not upload:
-                raise ValueError('请上传图片文件')
+            uploads = request.files.getlist('image')
+            if len(uploads) != 1 or not uploads[0]:
+                raise ValueError('每次请求请上传一张图片文件')
+            upload = uploads[0]
             page_url = page_source(request.form.get('page_url', ''))
             # Prefer the captured page; accept source-only uploads from old clients.
             source = page_url or page_source(request.form.get('source', ''))
@@ -137,6 +140,9 @@ def install_scraper(app, state):
             return jsonify(token=token, name=name, width=width, height=height)
         except Exception as error:
             target.unlink(missing_ok=True)
+            (staging / (token + '.json')).unlink(missing_ok=True)
+            if isinstance(error, RequestEntityTooLarge):
+                return jsonify(error='上传请求过大，单张图片不能超过 32 MB'), 413
             return jsonify(error=str(error) if isinstance(error, ValueError) else '图片上传或校验失败'), 400
         finally:
             slots.release()

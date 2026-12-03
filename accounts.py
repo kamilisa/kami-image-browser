@@ -187,7 +187,7 @@ def install_accounts(app, data_dir):
                 return jsonify(error='请先登录'), 401
             return redirect('/login')
         if request.method in ('POST', 'PUT', 'DELETE', 'PATCH'):
-            if not request.is_json:
+            if not request.is_json and not (request.path == '/api/scrape/upload' and request.mimetype == 'multipart/form-data'):
                 abort(415)
             origin = request.headers.get('Origin')
             if origin and origin != request.host_url.rstrip('/'):

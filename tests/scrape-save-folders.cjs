@@ -1,0 +1,34 @@
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE||'playwright');const assert=require('node:assert/strict');
+(async()=>{const browser=await chromium.launch({channel:process.env.BROWSER_CHANNEL||'msedge',headless:true});try{
+ const p=await browser.newPage(),errors=[],requests=[];p.on('pageerror',e=>errors.push(e.message));
+ await p.goto(process.env.GALLERY_TEST_URL||'http://127.0.0.1:16544');await p.locator('[name=username]').fill('admin');await p.locator('[name=password]').fill('admin');await p.locator('#login-form button').click();await p.locator('#warning-confirm').click();await p.locator('#settings-close').click();
+ const rows=['a','b','c'].map(token=>({token,name:token+'.png',width:100,height:100}));let history=true;
+ await p.route('**/api/scrape/pending',r=>r.fulfill({json:{items:rows}}));
+ await p.route('**/api/scrape/check',r=>r.fulfill({json:{coverage:{complete:true,total:0,indexed:0},results:rows.map(row=>({token:row.token,matches:[],signature:'ok'}))}}));
+ await p.route('**/api/tags/popular',r=>r.fulfill({json:{items:[{tag:'Tag',count:1}]}}));
+ const paths=['','album','中文 空格','very-long-directory-name/'.repeat(6)+'end','four','five'];
+ await p.route('**/api/folders',r=>r.fulfill({json:{folders:paths.map(path=>({path}))}}));
+ await p.route('**/api/preferences/save-folders',r=>history?r.fulfill({json:{items:[{path:'deleted'},...paths.map(path=>({path,saves:5}))]}}):r.abort());
+ await p.route('**/api/scrape/*/preview',r=>r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="100" height="100"/>'}));
+ await p.route('**/api/scrape/save-batch',async r=>{const body=r.request().postDataJSON();requests.push(body);await new Promise(resolve=>setTimeout(resolve,100));await r.fulfill({json:{results:body.tokens.map(token=>token==='b'?{token,error:'failed'}:{token,item:{path:body.folder+'/'+token+'.png'}})}});});
+ await p.locator('#scrape-button').click();await p.locator('#scrape-save-step').waitFor({state:'visible'});await p.waitForFunction(()=>!document.getElementById('scrape-save').disabled);
+ const shortcuts=p.locator('#scrape-save-shortcuts button'),checks=p.locator('.scrape-destination-check'),selects=p.locator('#scrape-folders select');
+ assert.equal(await p.locator('.scrape-batch-tools label').innerText(),'全选');assert.equal(await checks.first().getAttribute('aria-label'),'批量选择 a.png');
+ assert.equal(await shortcuts.count(),4);assert(await shortcuts.first().isDisabled());assert.equal(await checks.count(),3);
+ await checks.nth(0).check();await checks.nth(1).check();assert(await p.locator('#scrape-select-all').evaluate(e=>e.indeterminate));
+ await p.locator('.scrape-tag-options button').first().click();await shortcuts.nth(1).click();
+ assert.deepEqual(await selects.evaluateAll(nodes=>nodes.map(e=>e.value)),['album','album','']);
+ assert.equal(await p.locator('.scrape-tag-options [aria-pressed=true]').count(),1);
+ await shortcuts.first().click();assert.deepEqual(await selects.evaluateAll(nodes=>nodes.map(e=>e.value)),['','','']);
+ await p.locator('#scrape-select-all').check();assert.equal(await p.locator('.scrape-destination-check:checked').count(),3);
+ await shortcuts.nth(2).click();assert.deepEqual(await selects.evaluateAll(nodes=>nodes.map(e=>e.value)),Array(3).fill('中文 空格'));
+ await p.locator('#scrape-select-all').uncheck();assert.equal(await p.locator('.scrape-destination-check:checked').count(),0);assert(await shortcuts.first().isDisabled());
+ for(const width of [1280,390,320]){await p.setViewportSize({width,height:900});assert.equal(await p.locator('#scrape-dialog').evaluate(e=>e.scrollWidth>e.clientWidth),false);assert(await checks.first().evaluate(e=>e.getBoundingClientRect().right<e.parentElement.querySelector('img').getBoundingClientRect().left));}
+ await checks.nth(1).check();await shortcuts.nth(1).click();await p.locator('#scrape-save').click();assert(await shortcuts.first().isDisabled());
+ await p.waitForFunction(()=>document.querySelectorAll('.scrape-destination').length===1&&!document.getElementById('scrape-save').disabled);
+ assert.equal(await p.locator('.scrape-destination-check').isChecked(),true);assert.equal(await selects.inputValue(),'album');assert.equal(requests.length,2);
+ assert.deepEqual(requests.flatMap(r=>r.tokens).sort(),['a','b','c']);assert.deepEqual(requests.find(r=>r.tokens.includes('a')).tags.a,['Tag']);
+ await p.locator('#scrape-close').click();history=false;await p.locator('#scrape-button').click();await p.waitForFunction(()=>!document.getElementById('scrape-save').disabled);await p.locator('#scrape-save-step').waitFor({state:'visible'});
+ assert.equal(await p.locator('.scrape-destination-check:checked').count(),0);assert.match(await p.locator('#scrape-save-shortcuts').innerText(),/暂时无法读取/);assert.equal(await selects.count(),3);
+ assert.deepEqual(errors,[]);console.log('PASS four valid shortcuts, selective batch/root fill, select-all/mixed, tags unchanged, partial failure retention, busy lock, reopen reset and mobile');
+}finally{await browser.close();}})().catch(e=>{console.error(e);process.exitCode=1;});

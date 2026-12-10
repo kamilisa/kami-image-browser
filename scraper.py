@@ -356,6 +356,12 @@ def install_scraper(app, state):
                 else:
                     state['items'] = updated
                     state['status'].update(scanned=True, found=len(updated))
+                    try:
+                        save_path = directory.relative_to(state['PHOTO_DIR']).as_posix()
+                        app.extensions['record_save_folder']('' if save_path == '.' else save_path, len(created))
+                    except sqlite3.Error:
+                        # History is optional; a committed save must stay successful.
+                        logging.exception('Could not record frequent save folder')
                     for token, _ in created:
                         row = pending.pop(token)
                         release_preview(token)

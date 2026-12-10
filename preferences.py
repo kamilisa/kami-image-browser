@@ -8,11 +8,33 @@ def install_preferences(app, db):
         schema = 'CREATE TABLE IF NOT EXISTS folder_visits (user_id INTEGER NOT NULL, path TEXT NOT NULL, scope TEXT NOT NULL, visits INTEGER NOT NULL, last_visit REAL NOT NULL, PRIMARY KEY(user_id,path,scope))'
         con.execute('BEGIN IMMEDIATE')
         con.execute(schema)
+        con.execute('CREATE TABLE IF NOT EXISTS save_folders (user_id INTEGER NOT NULL,path TEXT NOT NULL,saves INTEGER NOT NULL,last_save REAL NOT NULL,PRIMARY KEY(user_id,path))')
         if 'scope' not in {row['name'] for row in con.execute('PRAGMA table_info(folder_visits)')}:
             con.execute('ALTER TABLE folder_visits RENAME TO folder_visits_legacy')
             con.execute(schema)
             con.execute("INSERT INTO folder_visits SELECT user_id,path,'recursive',visits,last_visit FROM folder_visits_legacy")
             con.execute('DROP TABLE folder_visits_legacy')
+
+    def record_save_folder(path, count):
+        with db() as con:
+            con.execute('INSERT INTO save_folders VALUES(?,?,?,?) ON CONFLICT(user_id,path) DO UPDATE SET saves=saves+excluded.saves,last_save=excluded.last_save', (g.user['id'],path,count,time.time()))
+            con.execute('DELETE FROM save_folders WHERE user_id=? AND path NOT IN (SELECT path FROM save_folders WHERE user_id=? ORDER BY last_save DESC,path LIMIT 100)', (g.user['id'],g.user['id']))
+
+    app.extensions['record_save_folder'] = record_save_folder
+
+    @app.get('/api/preferences/save-folders')
+    def frequent_save_folders():
+        valid = app.extensions['valid_history_folder']
+        with db() as con:
+            rows = con.execute('SELECT path,saves,last_save FROM save_folders WHERE user_id=? ORDER BY saves DESC,last_save DESC,path', (g.user['id'],)).fetchall()
+            items = []
+            for row in rows:
+                if valid(row['path']):
+                    if len(items) < 4:
+                        items.append(dict(row))
+                else:
+                    con.execute('DELETE FROM save_folders WHERE user_id=? AND path=?', (g.user['id'],row['path']))
+        return jsonify(items=items)
 
     @app.route('/api/preferences/folders', methods=['GET', 'POST'])
     def folder_history():
